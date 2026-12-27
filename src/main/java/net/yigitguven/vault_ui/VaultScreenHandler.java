@@ -19,6 +19,7 @@ import net.yigitguven.create_shared.api.CreateWorldService;
 import net.yigitguven.create_shared.api.storage.VaultAccess;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,7 +48,8 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final String TAG_JEI_SYNC = "jeiSync";
     private static final String TAG_TOTAL_SLOTS = "totalSlots";
 
-    private static final Map<BlockPos, SessionState> SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, SessionState> SERVER_SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, SessionState> CLIENT_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, DataTag> CLIENT_SNAPSHOTS = new ConcurrentHashMap<>();
 
     private static final class SessionState {
@@ -56,8 +58,9 @@ public final class VaultScreenHandler implements ScreenHandler {
         int jeiSyncMode = 0; // 0: Sync Both, 1: From JEI, 2: To JEI, 3: Off
     }
 
-    private static SessionState session(BlockPos pos) {
-        return SESSIONS.computeIfAbsent(pos, p -> new SessionState());
+    private static SessionState session(WorldAccess world, BlockPos pos) {
+        Map<BlockPos, SessionState> map = world.isClientSide() ? CLIENT_SESSIONS : SERVER_SESSIONS;
+        return map.computeIfAbsent(pos, p -> new SessionState());
     }
 
     public static void receiveSyncSnapshot(DataTag payload) {
@@ -92,7 +95,7 @@ public final class VaultScreenHandler implements ScreenHandler {
 
     @Override
     public void writeSyncData(WorldAccess world, BlockPos pos, DataTag out) {
-        SessionState state = session(pos);
+        SessionState state = session(world, pos);
         out.putInt(TAG_SCROLL_ROW, state.scrollRow);
         out.putString(TAG_SEARCH, state.search);
         out.putInt(TAG_JEI_SYNC, state.jeiSyncMode);
@@ -105,7 +108,7 @@ public final class VaultScreenHandler implements ScreenHandler {
 
     @Override
     public ScreenSettings buildScreen(WorldAccess world, BlockPos pos, DataTag syncData) {
-        SessionState state = session(pos);
+        SessionState state = session(world, pos);
         int scrollRow = syncData.getInt(TAG_SCROLL_ROW, state.scrollRow);
         String search = syncData.getString(TAG_SEARCH, state.search);
         int jeiSyncMode = syncData.getInt(TAG_JEI_SYNC, state.jeiSyncMode);
@@ -185,7 +188,7 @@ public final class VaultScreenHandler implements ScreenHandler {
     @Override
     public void onTextChanged(WorldAccess world, BlockPos pos, String actionId, String value) {
         if (ACTION_SEARCH.equals(actionId)) {
-            SessionState state = session(pos);
+            SessionState state = session(world, pos);
             state.search = value == null ? "" : value;
             state.scrollRow = 0;
         }
@@ -194,7 +197,7 @@ public final class VaultScreenHandler implements ScreenHandler {
     @Override
     public void onButtonClick(WorldAccess world, BlockPos pos, String actionId) {
         if (ACTION_JEI_SYNC.equals(actionId)) {
-            SessionState state = session(pos);
+            SessionState state = session(world, pos);
             state.jeiSyncMode = (state.jeiSyncMode + 1) % 4;
         }
     }
@@ -204,7 +207,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         if (deltaY == 0.0) {
             return;
         }
-        SessionState state = session(pos);
+        SessionState state = session(world, pos);
         int totalSlots = resolveTotalSlots(world, pos);
         int totalRows = Math.max(ROWS, (totalSlots + COLUMNS - 1) / COLUMNS);
         int maxScrollRow = Math.max(0, totalRows - ROWS);
@@ -229,10 +232,12 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final class VaultScrollInventory implements ItemInventory {
         private final WorldAccess world;
         private final BlockPos pos;
+        private final ItemStackData[] clientSlots = new ItemStackData[PAGE_SIZE];
 
         private VaultScrollInventory(WorldAccess world, BlockPos pos) {
             this.world = world;
             this.pos = pos;
+            Arrays.fill(this.clientSlots, ItemStackData.EMPTY);
         }
 
         private Optional<VaultAccess> vault() {
@@ -243,7 +248,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         }
 
         private int mapSlotIndex(VaultAccess vault, int visibleIndex) {
-            SessionState state = session(pos);
+            SessionState state = session(world, pos);
             int slotCount = vault.getSlotCount();
             String filter = state.search == null ? "" : state.search.trim().toLowerCase(Locale.ROOT);
             int targetIdx = state.scrollRow * COLUMNS + visibleIndex;
@@ -276,6 +281,9 @@ public final class VaultScreenHandler implements ScreenHandler {
 
         @Override
         public ItemStackData getStack(int slot) {
+            if (world.isClientSide()) {
+                return (slot >= 0 && slot < PAGE_SIZE) ? clientSlots[slot] : ItemStackData.EMPTY;
+            }
             Optional<VaultAccess> vaultOpt = vault();
             if (vaultOpt.isEmpty()) {
                 return ItemStackData.EMPTY;
@@ -291,6 +299,12 @@ public final class VaultScreenHandler implements ScreenHandler {
 
         @Override
         public void setStack(int slot, ItemStackData newStack) {
+            if (world.isClientSide()) {
+                if (slot >= 0 && slot < PAGE_SIZE) {
+                    clientSlots[slot] = (newStack == null ? ItemStackData.EMPTY : newStack);
+                }
+                return;
+            }
             Optional<VaultAccess> vaultOpt = vault();
             if (vaultOpt.isEmpty()) {
                 return;
