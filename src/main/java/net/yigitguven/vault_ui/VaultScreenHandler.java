@@ -14,6 +14,7 @@ import com.reveltechnologies.revel_lib.api.ui.ProgressBarWidget;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
+import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
 import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 import net.yigitguven.create_shared.api.CreateWorldService;
@@ -35,6 +36,10 @@ public final class VaultScreenHandler implements ScreenHandler {
     public static final int COLUMNS = 9;
     public static final int ROWS = 6;
     public static final int PAGE_SIZE = COLUMNS * ROWS;
+
+    private static final ResourceId TEX_STOCK_KEEPER = ResourceId.of("create", "textures/gui/stock_keeper.png");
+    private static final ResourceId TEX_PLAYER_INV = ResourceId.of("create", "textures/gui/player_inventory.png");
+    private static final ResourceId TEX_WIDGETS = ResourceId.of("create", "textures/gui/widgets.png");
 
     private static final String ACTION_SEARCH = "search";
     private static final String ACTION_SORT = "sort";
@@ -174,55 +179,52 @@ public final class VaultScreenHandler implements ScreenHandler {
             hasData = false;
         }
 
-        VaultTheme theme = VaultTheme.resolve(darkMode, vaultColor);
-
         ScreenSettings.Builder builder = ScreenSettings.builder("")
-                .size(210, 222)
+                .size(224, 262)
                 .syncIntervalTicks(5)
                 .showPlayerInventory(true);
 
-        // Main frame matching original 1.21.1 VaultScreen (210 x 222)
-        builder.addWidget(new PanelWidget("bg", 0, 0, 210, 222, theme.backgroundRgb(), theme.outlineRgb()));
+        // 1. Create Stock Keeper parchment ribbon + carved dark-oak search header
+        builder.addWidget(TextureWidget.of("bg_header", 0, 0, 224, 36, TEX_STOCK_KEEPER, 16, 0));
 
-        // Header controls: Title (top-left), Search box (117, 4, 70x12), Sort icon button (188, 4, 14x12)
-        builder.addWidget(new LabelWidget("title", 8, 6, "Item Vault", theme.titleRgb(), false, darkMode));
-        builder.addWidget(new TextFieldWidget("search", 117, 4, 70, 12, search, "Search", 50, ACTION_SEARCH));
-        builder.addWidget(new ButtonWidget("sort_btn", 188, 4, 14, 12, sortMode.icon(), ACTION_SORT, true));
+        // 2. Repeatable Create dark-oak & iron-framed body (y = 36..144, 108px tall)
+        for (int i = 0; i < 5; i++) {
+            builder.addWidget(TextureWidget.of("bg_body_" + i, 8, 36 + i * 20, 208, 20, TEX_STOCK_KEEPER, 24, 48));
+        }
+        builder.addWidget(TextureWidget.of("bg_body_5", 8, 136, 208, 8, TEX_STOCK_KEEPER, 24, 48));
 
-        // Vault 9x6 grid background (7, 17, 162x108)
-        builder.addWidget(new PanelWidget("grid_bg", 7, 17, 162, 108, theme.gridBgRgb(), theme.outlineRgb()));
+        // 3. Create beveled stone/iron bottom rim (y = 144..160)
+        builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, TEX_STOCK_KEEPER, 24, 144));
+
+        // 4. Create Player Inventory panel centered at x = 24 (y = 162..270)
+        builder.addWidget(TextureWidget.of("bg_player_inv", 24, 162, 176, 108, TEX_PLAYER_INV, 0, 0));
+
+        // 5. Header title on parchment ribbon, borderless search inside carved bar, sort button
+        builder.addWidget(new LabelWidget("title", 112, 4, "Item Vault", 0x592424, true, false));
+        builder.addWidget(new TextFieldWidget("search", 65, 22, 108, 10, search, "Search...", 50, ACTION_SEARCH));
+        builder.addWidget(new ButtonWidget("sort_btn", 185, 19, 18, 14, sortMode.icon(), ACTION_SORT, true));
+
+        // 6. Vault 9x6 = 54 Create beveled item slots (x = 17..179, y = 36..144)
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLUMNS; col++) {
-                int sx = 7 + col * 18;
-                int sy = 17 + row * 18;
-                builder.addWidget(new PanelWidget("vslot_" + row + "_" + col, sx, sy, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
+                builder.addWidget(TextureWidget.of(
+                        "vslot_" + row + "_" + col,
+                        17 + col * 18, 36 + row * 18, 18, 18,
+                        TEX_WIDGETS, 0, 0
+                ));
             }
-        }
-
-        // Player inventory slot backgrounds aligned with RevelContainerMenu (invY = 222 - 82 = 140, hotbarY = 222 - 24 = 198)
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                int sx = 7 + col * 18;
-                int sy = 139 + row * 18;
-                builder.addWidget(new PanelWidget("pslot_" + row + "_" + col, sx, sy, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            int sx = 7 + col * 18;
-            builder.addWidget(new PanelWidget("hslot_" + col, sx, 197, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
         }
 
         int totalPages = hasData ? Math.max(1, (items.size() + PAGE_SIZE - 1) / PAGE_SIZE) : 1;
         page = Math.max(0, Math.min(page, totalPages - 1));
         state.page = page;
 
-        // Right sidebar (x = 177, width = 25): <, >, PAGE box, vertical fullness bar
-        builder.addWidget(new ButtonWidget("prev_btn", 177, 17, 25, 20, "<", ACTION_PREV_PAGE, hasData && page > 0));
-        builder.addWidget(new ButtonWidget("next_btn", 177, 42, 25, 20, ">", ACTION_NEXT_PAGE, hasData && page + 1 < totalPages));
+        // 7. Right sidebar (x = 183..205) inside the Create oak/iron frame
+        builder.addWidget(new ButtonWidget("prev_btn", 184, 36, 20, 18, "<", ACTION_PREV_PAGE, hasData && page > 0));
+        builder.addWidget(new ButtonWidget("next_btn", 184, 56, 20, 18, ">", ACTION_NEXT_PAGE, hasData && page + 1 < totalPages));
 
-        builder.addWidget(new PanelWidget("page_box", 177, 67, 25, 40, theme.infoBgRgb(), theme.outlineRgb()));
-        builder.addWidget(new LabelWidget("page_hdr", 189, 75, "PAGE", darkMode ? 0x777777 : 0xFFFFFF, true, false));
-        builder.addWidget(new LabelWidget("page_num", 189, 89, (page + 1) + "/" + totalPages, darkMode ? 0xFF8800 : 0xFFFFFF, true, false));
+        builder.addWidget(new PanelWidget("page_box", 184, 77, 20, 22, 0x3E281D, 0x8C6B42));
+        builder.addWidget(new LabelWidget("page_num", 194, 84, (page + 1) + "/" + totalPages, 0xF2E5C8, true, false));
 
         if (hasData) {
             float itemRatio = (float) totalItems / (float) capacity;
@@ -238,16 +240,16 @@ public final class VaultScreenHandler implements ScreenHandler {
                     VaultAggregator.formatCount(capacity),
                     occupied,
                     totalSlots);
-            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 177, 115, 25, 100, fullness, barColor, tooltip));
+            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 186, 102, 16, 42, fullness, barColor, tooltip));
 
-            // Populate aggregated 9x6 item grid
+            // 8. Populate aggregated 9x6 item grid
             int start = page * PAGE_SIZE;
             for (int idx = 0; idx < PAGE_SIZE && start + idx < items.size(); idx++) {
                 VaultAggregator.AggregatedItem entry = items.get(start + idx);
                 int col = idx % COLUMNS;
                 int row = idx / COLUMNS;
-                int ix = 8 + col * 18;
-                int iy = 18 + row * 18;
+                int ix = 18 + col * 18;
+                int iy = 37 + row * 18;
                 String itemTooltip = VaultAggregator.prettyName(entry.itemId())
                         + " x" + entry.totalCount()
                         + " (Click to take stack)";
@@ -260,8 +262,8 @@ public final class VaultScreenHandler implements ScreenHandler {
                 ));
             }
         } else {
-            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 177, 115, 25, 100, 0.0f, 0x00FF00, "Syncing vault..."));
-            builder.addWidget(new LabelWidget("empty", 88, 67, "Syncing...", theme.titleRgb(), true, false));
+            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 186, 102, 16, 42, 0.0f, 0x00FF00, "Syncing vault..."));
+            builder.addWidget(new LabelWidget("empty", 98, 86, "Syncing...", 0xF2E5C8, true, true));
         }
 
         return builder.build();
