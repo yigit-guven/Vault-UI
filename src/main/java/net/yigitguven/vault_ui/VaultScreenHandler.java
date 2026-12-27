@@ -276,8 +276,12 @@ public final class VaultScreenHandler implements ScreenHandler {
         builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
         builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97));
 
-        // 5. Header title on painted ribbon, natural Create JEI sync icon button + tooltip, borderless search bar
-        builder.addWidget(new LabelWidget("title", 112, 4, "Item Vault", tint.titleRgb(), true, false));
+        // 5. Header title (vault block's localized display name) on painted ribbon, natural Create JEI sync icon button + tooltip, borderless search bar
+        ResourceId blockId = world.getBlockId(pos);
+        String titleText = (blockId != null && !blockId.path().isEmpty())
+                ? ("key:block." + blockId.namespace() + "." + blockId.path())
+                : "Item Vault";
+        builder.addWidget(new LabelWidget("title", 112, 4, titleText, tint.titleRgb(), true, false));
 
         int syncU = 160 + (Math.floorMod(jeiSyncMode, 4)) * 16;
         builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176));
