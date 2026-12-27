@@ -49,11 +49,11 @@ public class VaultUiMod implements RevelLibMod {
             return;
         }
         if (event.world().isClientSide()) {
-            // Open on the client (for Revel Lib 1.0.1.0), without cancelling so the server receives the click and syncs inventory
-            event.world().openScreen(VAULT_SCREEN, event.pos());
+            // Do not open client-only screen; let the server open the real container screen and sync inventory
             return;
         }
         VaultScreenHandler.syncVault(event.world(), event.pos(), player);
+        event.world().openScreen(VAULT_SCREEN, event.pos());
         event.cancel();
     }
 

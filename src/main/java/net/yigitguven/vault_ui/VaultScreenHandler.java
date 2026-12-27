@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class VaultScreenHandler implements ScreenHandler {
     public static final int COLUMNS = 9;
-    public static final int ROWS = 5;
+    public static final int ROWS = 6;
     public static final int PAGE_SIZE = COLUMNS * ROWS;
 
     private static final String ACTION_SEARCH = "search";
@@ -175,85 +175,93 @@ public final class VaultScreenHandler implements ScreenHandler {
         }
 
         VaultTheme theme = VaultTheme.resolve(darkMode, vaultColor);
-        int slotBg = darkMode ? 0x1A1D24 : 0x7A7A7A;
-        int slotBorder = darkMode ? 0x0E1014 : 0x555555;
 
-        ScreenSettings.Builder builder = ScreenSettings.builder("vault_ui.screen.title")
-                .size(224, 150)
+        ScreenSettings.Builder builder = ScreenSettings.builder("")
+                .size(210, 222)
                 .syncIntervalTicks(5)
-                .showPlayerInventory(false);
+                .showPlayerInventory(true);
 
-        // Main themed frame
-        builder.addWidget(new PanelWidget("bg", 0, 0, 224, 150, theme.backgroundRgb(), theme.borderRgb()));
-        builder.addWidget(new PanelWidget("grid_bg", 8, 35, 184, 94, theme.panelRgb(), theme.borderRgb()));
+        // Main frame matching original 1.21.1 VaultScreen (210 x 222)
+        builder.addWidget(new PanelWidget("bg", 0, 0, 210, 222, theme.backgroundRgb(), theme.outlineRgb()));
 
-        // Header controls
-        builder.addWidget(LabelWidget.colored("title", 10, 6, "Item Vault", theme.textRgb()));
-        builder.addWidget(new TextFieldWidget("search", 8, 17, 114, 14, search, "Search...", 64, ACTION_SEARCH));
-        builder.addWidget(ButtonWidget.colored("sort_btn", 125, 16, 46, 15, sortMode.label(), ACTION_SORT, theme.accentRgb()));
-        builder.addWidget(ButtonWidget.of("theme_btn", 174, 16, 18, 15, darkMode ? "D" : "L", ACTION_THEME));
-        builder.addWidget(ButtonWidget.colored("deposit_btn", 196, 16, 20, 15, "+", ACTION_DEPOSIT_HAND, theme.accentRgb()));
+        // Header controls: Title (top-left), Search box (117, 4, 70x12), Sort icon button (188, 4, 14x12)
+        builder.addWidget(new LabelWidget("title", 8, 6, "Item Vault", theme.titleRgb(), false, darkMode));
+        builder.addWidget(new TextFieldWidget("search", 117, 4, 70, 12, search, "Search", 50, ACTION_SEARCH));
+        builder.addWidget(new ButtonWidget("sort_btn", 188, 4, 14, 12, sortMode.icon(), ACTION_SORT, true));
 
-        // Draw 9x5 recessed slot cells for crisp Minecraft-like grid look
+        // Vault 9x6 grid background (7, 17, 162x108)
+        builder.addWidget(new PanelWidget("grid_bg", 7, 17, 162, 108, theme.gridBgRgb(), theme.outlineRgb()));
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLUMNS; col++) {
-                int sx = 10 + col * 20;
-                int sy = 37 + row * 18;
-                builder.addWidget(new PanelWidget("slot_" + row + "_" + col, sx, sy, 18, 18, slotBg, slotBorder));
+                int sx = 7 + col * 18;
+                int sy = 17 + row * 18;
+                builder.addWidget(new PanelWidget("vslot_" + row + "_" + col, sx, sy, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
             }
         }
 
-        if (hasData) {
-            int totalPages = Math.max(1, (items.size() + PAGE_SIZE - 1) / PAGE_SIZE);
-            page = Math.max(0, Math.min(page, totalPages - 1));
-            state.page = page;
+        // Player inventory slot backgrounds aligned with RevelContainerMenu (invY = 222 - 82 = 140, hotbarY = 222 - 24 = 198)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                int sx = 7 + col * 18;
+                int sy = 139 + row * 18;
+                builder.addWidget(new PanelWidget("pslot_" + row + "_" + col, sx, sy, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            int sx = 7 + col * 18;
+            builder.addWidget(new PanelWidget("hslot_" + col, sx, 197, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
+        }
 
-            // Fullness bar
+        int totalPages = hasData ? Math.max(1, (items.size() + PAGE_SIZE - 1) / PAGE_SIZE) : 1;
+        page = Math.max(0, Math.min(page, totalPages - 1));
+        state.page = page;
+
+        // Right sidebar (x = 177, width = 25): <, >, PAGE box, vertical fullness bar
+        builder.addWidget(new ButtonWidget("prev_btn", 177, 17, 25, 20, "<", ACTION_PREV_PAGE, hasData && page > 0));
+        builder.addWidget(new ButtonWidget("next_btn", 177, 42, 25, 20, ">", ACTION_NEXT_PAGE, hasData && page + 1 < totalPages));
+
+        builder.addWidget(new PanelWidget("page_box", 177, 67, 25, 40, theme.infoBgRgb(), theme.outlineRgb()));
+        builder.addWidget(new LabelWidget("page_hdr", 189, 75, "PAGE", darkMode ? 0x777777 : 0xFFFFFF, true, false));
+        builder.addWidget(new LabelWidget("page_num", 189, 89, (page + 1) + "/" + totalPages, darkMode ? 0xFF8800 : 0xFFFFFF, true, false));
+
+        if (hasData) {
             float itemRatio = (float) totalItems / (float) capacity;
             float slotRatio = totalSlots > 0 ? (float) occupied / (float) totalSlots : 0.0f;
             float fullness = Math.max(itemRatio, slotRatio);
-            String tooltip = String.format("%s / %s items (%d / %d slots)",
+            int barColor = VaultTheme.interpolatedFullnessColor(fullness);
+            String percentStr = fullness >= 1.0f ? "100%"
+                    : fullness <= 0.0f ? "0%"
+                    : String.format("%.1f%%", Math.max(0.1f, Math.min(99.9f, fullness * 100.0f)));
+            String tooltip = String.format("%s Full — Items: %s / %s | Slots: %d / %d",
+                    percentStr,
                     VaultAggregator.formatCount(totalItems),
                     VaultAggregator.formatCount(capacity),
                     occupied,
                     totalSlots);
-            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 199, 35, 14, 54, fullness, theme.accentRgb(), tooltip));
+            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 177, 115, 25, 100, fullness, barColor, tooltip));
 
-            // Paging controls
-            builder.addWidget(new ButtonWidget("prev_btn", 196, 93, 20, 12, "<", ACTION_PREV_PAGE, page > 0));
-            builder.addWidget(new LabelWidget("page_lbl", 206, 108, (page + 1) + "/" + totalPages, theme.textRgb(), true, false));
-            builder.addWidget(new ButtonWidget("next_btn", 196, 117, 20, 12, ">", ACTION_NEXT_PAGE, page + 1 < totalPages));
-
-            // Populate aggregated 9x5 item grid
+            // Populate aggregated 9x6 item grid
             int start = page * PAGE_SIZE;
             for (int idx = 0; idx < PAGE_SIZE && start + idx < items.size(); idx++) {
                 VaultAggregator.AggregatedItem entry = items.get(start + idx);
                 int col = idx % COLUMNS;
                 int row = idx / COLUMNS;
-                int x = 10 + col * 20;
-                int y = 37 + row * 18;
+                int ix = 8 + col * 18;
+                int iy = 18 + row * 18;
                 String itemTooltip = VaultAggregator.prettyName(entry.itemId())
                         + " x" + entry.totalCount()
                         + " (Click to take stack)";
-                builder.addWidget(new ItemIconWidget("icon_" + idx, x + 1, y + 1, entry.itemId(), itemTooltip));
+                builder.addWidget(new ItemIconWidget("icon_" + idx, ix, iy, entry.itemId(), itemTooltip));
                 builder.addWidget(ButtonWidget.of(
                         "take_" + idx,
-                        x, y + 11, 18, 7,
+                        ix - 1, iy + 10, 18, 7,
                         VaultAggregator.formatCount(entry.totalCount()),
                         ACTION_TAKE_PREFIX + entry.itemId()
                 ));
             }
-
-            // Status footer
-            String status = String.format("%s / %s items  |  %d / %d slots",
-                    VaultAggregator.formatCount(totalItems),
-                    VaultAggregator.formatCount(capacity),
-                    occupied,
-                    totalSlots);
-            builder.addWidget(LabelWidget.colored("status", 10, 134, status, theme.textRgb()));
         } else {
-            builder.addWidget(new LabelWidget("empty", 100, 78, "Syncing vault...", theme.textRgb(), true, false));
-            builder.addWidget(LabelWidget.colored("status", 10, 134, "Right-click vault again to refresh", theme.textRgb()));
+            builder.addWidget(ProgressBarWidget.verticalBar("fullness", 177, 115, 25, 100, 0.0f, 0x00FF00, "Syncing vault..."));
+            builder.addWidget(new LabelWidget("empty", 88, 67, "Syncing...", theme.titleRgb(), true, false));
         }
 
         return builder.build();
