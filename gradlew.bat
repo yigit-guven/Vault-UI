@@ -71,10 +71,36 @@ goto fail
 @rem Setup the command line
 
 set CLASSPATH=
+set SUBST_DRIVE=
 
+@rem Work around Windows OEM codepage corruption for non-ASCII user paths
+pushd "%APP_HOME%" >NUL 2>&1
+if not defined GRADLE_USER_HOME (
+    echo %USERPROFILE%| findstr /R /C:"[^ -~]" >NUL 2>&1
+    if not errorlevel 1 (
+        for %%D in (Z Y X W V U T S R Q P) do (
+            if not exist %%D:\ (
+                subst %%D: "%USERPROFILE%" >NUL 2>&1
+                if not errorlevel 1 (
+                    set SUBST_DRIVE=%%D:
+                    set GRADLE_USER_HOME=%%D:\.gradle
+                    goto substDone
+                )
+            )
+        )
+    )
+)
+:substDone
 
-@rem Execute Gradle
-"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %*
+@rem Execute Gradle using relative wrapper jar path
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" -jar "gradle\wrapper\gradle-wrapper.jar" %*
+set EXIT_CODE=%ERRORLEVEL%
+
+if defined SUBST_DRIVE subst %SUBST_DRIVE% /D >NUL 2>&1
+popd >NUL 2>&1
+if %EXIT_CODE% equ 0 goto mainEnd
+if not ""=="%GRADLE_EXIT_CONSOLE%" exit %EXIT_CODE%
+exit /b %EXIT_CODE%
 
 :end
 @rem End local scope for the variables with windows NT shell
