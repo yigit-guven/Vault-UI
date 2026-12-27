@@ -40,11 +40,12 @@ public class VaultUiMod implements RevelLibMod {
         if (isHoldingVault(player, createWorld)) {
             return;
         }
-        // Do not cancel on the client so NeoForge forwards the right-click packet to the server
+        // Revel Lib 1.0.1.0 NeoForgeWorldAccess.openScreen only opens the screen on the client side
         if (event.world().isClientSide()) {
+            event.world().openScreen(VAULT_SCREEN, event.pos());
+            event.cancel();
             return;
         }
-        event.world().openScreen(VAULT_SCREEN, event.pos());
         event.cancel();
     }
 
