@@ -13,13 +13,12 @@
 - Sorts by item count when opened and keeps slots in place while open (search still updates live).
 - Supports **Create: Vibrant Vaults**: uses each vault's block name and colors the frame trim and ribbon.
 - Skips opening the UI when holding funnels, chutes, packagers, wrenches, pipes, hoppers, or another vault.
-- Server config options: `preventItemRetrieval` and `preventItemInsertion`.
 
 ## Requires
 
 - [Create](https://modrinth.com/mod/create)
-- [Create: Shared](https://modrinth.com/mod/create-shared) (`1.0.0.2+`)
-- [Revel Lib](https://github.com/reveltechnologies/Revel-Lib) (`1.0.1.1+`)
+- [Create: Shared](https://modrinth.com/mod/create-shared)
+- [Revel Lib](https://github.com/reveltechnologies/Revel-Lib)
 - *Optional:* [Create: Vibrant Vaults](https://modrinth.com/mod/create-vibrant-vaults)
 
 ## Links
