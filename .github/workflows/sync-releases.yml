@@ -1,0 +1,216 @@
+name: Sync Releases with changelog.md
+
+on:
+  push:
+    branches:
+      - common
+  workflow_dispatch:
+
+concurrency:
+  group: sync-releases
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  sync-releases:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == 'common' || (github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build universal JAR
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew build
+
+      - name: Sync GitHub Releases from changelog.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          CHANGELOG_FILE="changelog.md"
+          if [ ! -f "$CHANGELOG_FILE" ] && [ -f "CHANGELOG.md" ]; then
+            CHANGELOG_FILE="CHANGELOG.md"
+          fi
+          if [ ! -f "$CHANGELOG_FILE" ]; then
+            echo "No changelog.md found. Exiting."
+            exit 0
+          fi
+
+          MOD_VERSION=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d'=' -f2 | tr -d '\r ')
+          JAR_FILE="build/libs/vault_ui-${MOD_VERSION}-common.jar"
+
+          CHANGELOG_FILE="$CHANGELOG_FILE" MOD_VERSION="$MOD_VERSION" JAR_FILE="$JAR_FILE" python3 - << 'EOF'
+          import json
+          import os
+          import re
+          import subprocess
+
+          repo = os.environ.get("REPO")
+          repo_url = os.environ.get("REPO_URL")
+          changelog_file = os.environ.get("CHANGELOG_FILE", "changelog.md")
+          mod_version = (os.environ.get("MOD_VERSION") or "").strip()
+          jar_file = (os.environ.get("JAR_FILE") or "").strip()
+
+          with open(changelog_file, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          pattern = r'^##\s+\[([^\]]+)\][^\n]*'
+          matches = list(re.finditer(pattern, content, flags=re.MULTILINE))
+
+          if not matches:
+              print(f"No version sections found in {changelog_file}.")
+              exit(0)
+
+          sections = []
+          for i, match in enumerate(matches):
+              ver = match.group(1)
+              start_pos = match.end()
+              end_pos = matches[i + 1].start() if i + 1 < len(matches) else len(content)
+              body = content[start_pos:end_pos].strip()
+              sections.append((ver, body))
+
+          res = subprocess.run(
+              [
+                  "gh", "api", "--paginate",
+                  f"repos/{repo}/releases?per_page=100",
+                  "--jq", ".[] | {tag_name, name, body}"
+              ],
+              check=True,
+              capture_output=True,
+              text=True
+          )
+          existing_releases = [
+              json.loads(line)
+              for line in res.stdout.splitlines()
+              if line.strip()
+          ]
+          existing_tags = {r["tag_name"]: r for r in existing_releases if r.get("tag_name")}
+
+          def normalize_text(text):
+              return (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+          head_sha = subprocess.run(
+              ["git", "rev-parse", "HEAD"],
+              check=True,
+              capture_output=True,
+              text=True
+          ).stdout.strip()
+
+          created_count = 0
+          updated_count = 0
+          retagged_count = 0
+          skipped_count = 0
+
+          for i, (ver, body) in enumerate(sections):
+              tag = f"v{ver}"
+              prev_ver = sections[i + 1][0] if i + 1 < len(sections) else None
+
+              notes_parts = [body]
+              if prev_ver:
+                  notes_parts.append(f"**Full Changelog**: {repo_url}/compare/v{prev_ver}...v{ver}")
+              notes_parts.append(
+                  "---\n"
+                  "### Links\n"
+                  "- **Source:** https://github.com/yigit-guven/Vault-UI\n"
+                  "- **Issues:** https://github.com/yigit-guven/Vault-UI/issues\n"
+                  "- **Modrinth:** https://modrinth.com/mod/vault-ui\n"
+                  "- **CurseForge:** https://www.curseforge.com/minecraft/mc-mods/vault-ui\n"
+                  "- **Create: Shared:** https://github.com/reveltechnologies/Create-Shared\n"
+                  "- **Revel Lib:** https://github.com/reveltechnologies/Revel-Lib"
+              )
+              release_notes = "\n\n".join(notes_parts)
+
+              if tag in existing_tags:
+                  existing = existing_tags[tag]
+                  changed_fields = []
+                  if (existing.get("name") or "").strip() != tag:
+                      changed_fields.append("title")
+                  if normalize_text(existing.get("body")) != normalize_text(release_notes):
+                      changed_fields.append("notes")
+
+                  tag_moved = False
+                  if i == 0:
+                      tag_res = subprocess.run(
+                          ["git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"],
+                          capture_output=True,
+                          text=True
+                      )
+                      current_tag_sha = tag_res.stdout.strip() if tag_res.returncode == 0 else None
+                      if current_tag_sha != head_sha:
+                          print(f"Moving latest release tag {tag} to {head_sha[:7]} (was {current_tag_sha[:7] if current_tag_sha else 'unknown'})")
+                          try:
+                              subprocess.run(["git", "tag", "-f", tag, head_sha], check=True)
+                              subprocess.run(["git", "push", "--force", "origin", f"refs/tags/{tag}"], check=True)
+                              tag_moved = True
+                              retagged_count += 1
+                          except subprocess.CalledProcessError as e:
+                              print(f"Warning: could not move tag {tag}: {e}")
+
+                  if changed_fields:
+                      notes_file = f"/tmp/release_notes_{ver}.txt"
+                      with open(notes_file, "w", encoding="utf-8") as nf:
+                          nf.write(release_notes)
+
+                      print(f"Updating existing release {tag} (changed: {', '.join(changed_fields)})")
+                      subprocess.run(
+                          [
+                              "gh", "release", "edit", tag,
+                              "--repo", repo,
+                              "--title", tag,
+                              "--notes-file", notes_file
+                          ],
+                          check=True
+                      )
+                      updated_count += 1
+                  elif not tag_moved:
+                      skipped_count += 1
+              else:
+                  notes_file = f"/tmp/release_notes_{ver}.txt"
+                  with open(notes_file, "w", encoding="utf-8") as nf:
+                      nf.write(release_notes)
+
+                  print(f"Creating release {tag}...")
+                  subprocess.run(
+                      [
+                          "gh", "release", "create", tag,
+                          "--repo", repo,
+                          "--title", tag,
+                          "--notes-file", notes_file,
+                          "--target", head_sha
+                      ],
+                      check=True
+                  )
+                  created_count += 1
+
+              # Upload the built universal JAR to the matching release
+              if i == 0 and ver == mod_version and jar_file and os.path.isfile(jar_file):
+                  print(f"Uploading {jar_file} to release {tag}...")
+                  subprocess.run(
+                      ["gh", "release", "upload", tag, jar_file, "--repo", repo, "--clobber"],
+                      check=True
+                  )
+
+          print(f"Release sync summary: {created_count} created, {updated_count} updated, {retagged_count} retagged, {skipped_count} unchanged (skipped).")
+          EOF
