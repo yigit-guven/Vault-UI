@@ -632,7 +632,7 @@ dependencies {
                 ? ['cmd', '/c', 'gradlew.bat', '-p', relativeHarnessDir, 'runClient', '-Prevel.runDir=run', "-Prevel.mcVersion=${mcVersion}"]
                 : ['./gradlew', '-p', relativeHarnessDir, 'runClient', '-Prevel.runDir=run', "-Prevel.mcVersion=${mcVersion}"]
 
-        def pb = new ProcessBuilder(cmd)
+        def pb = new ProcessBuilder(cmd.collect { it.toString() })
         pb.directory(rootProject.projectDir)
         pb.inheritIO()
 
