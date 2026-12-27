@@ -42,7 +42,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly "net.yigitguven.create_shared:common-api:${create_shared_version}"
+    compileOnly "net.yigitguven.create_shared:create-shared-api:${create_shared_version}"
 }
 
 tasks.named('processResources', ProcessResources).configure {
