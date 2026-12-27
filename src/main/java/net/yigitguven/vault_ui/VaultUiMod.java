@@ -44,8 +44,8 @@ public class VaultUiMod implements RevelLibMod {
         if (player == null || player.isSneaking()) {
             return;
         }
-        // Allow vault expansion when holding another vault block
-        if (isHoldingVault(player, createWorld)) {
+        // Allow vault expansion and Create/logistics attachments (funnels, chutes, packagers, wrenches, etc.)
+        if (shouldBypassVaultUi(player, createWorld)) {
             return;
         }
         if (event.world().isClientSide()) {
@@ -58,12 +58,37 @@ public class VaultUiMod implements RevelLibMod {
         event.cancel();
     }
 
-    private static boolean isHoldingVault(PlayerAccess player, CreateWorldService createWorld) {
+    private static final String[] INTERACT_ITEM_KEYWORDS = {
+            "funnel", "chute", "packager", "repackager", "stock_link", "stock_ticker",
+            "requester", "factory_gauge", "frogport", "mailbox", "postbox",
+            "display_link", "redstone_link", "threshold_switch", "stockpile_switch",
+            "observer", "wrench", "clipboard", "filter", "hopper", "comparator",
+            "sign", "item_frame", "pipe", "duct", "cable", "conduit",
+            "importer", "exporter", "storage_bus", "tunnel"
+    };
+
+    private static boolean shouldBypassVaultUi(PlayerAccess player, CreateWorldService createWorld) {
         var main = player.mainHand();
-        if (main != null && !main.isEmpty() && createWorld.isItemVault(main.itemId())) {
-            return true;
+        if (main != null && !main.isEmpty()) {
+            return isBypassItem(main.itemId(), createWorld);
         }
         var off = player.offHand();
-        return off != null && !off.isEmpty() && createWorld.isItemVault(off.itemId());
+        return off != null && !off.isEmpty() && isBypassItem(off.itemId(), createWorld);
+    }
+
+    private static boolean isBypassItem(ResourceId id, CreateWorldService createWorld) {
+        if (id == null) {
+            return false;
+        }
+        if (createWorld.isItemVault(id)) {
+            return true;
+        }
+        String path = id.path().toLowerCase(java.util.Locale.ROOT);
+        for (String keyword : INTERACT_ITEM_KEYWORDS) {
+            if (path.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -309,6 +309,18 @@ public final class VaultScreenHandler implements ScreenHandler {
     }
 
     @Override
+    public void onSliderChanged(WorldAccess world, BlockPos pos, String actionId, double value) {
+        if ("scrollbar".equals(actionId)) {
+            int totalSlots = resolveTotalSlots(world, pos);
+            int totalRows = (totalSlots + COLUMNS - 1) / COLUMNS;
+            int maxScrollRow = Math.max(0, totalRows - ROWS);
+            if (maxScrollRow > 0) {
+                session(world, pos).scrollRow = Math.max(0, Math.min(maxScrollRow, (int) Math.round(value * maxScrollRow)));
+            }
+        }
+    }
+
+    @Override
     public void onMouseScroll(WorldAccess world, BlockPos pos, double deltaY) {
         if (deltaY == 0.0) {
             return;
