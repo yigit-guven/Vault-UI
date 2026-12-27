@@ -104,6 +104,48 @@ public record VaultTheme(
         }
     }
 
+    /**
+     * Color tinting preset for Create's built-in textures when viewing a Vibrant Vault.
+     */
+    public record CreateTint(int frameTintRgb, int slotTintRgb, int invTintRgb, int titleRgb) {
+        public static final CreateTint DEFAULT = new CreateTint(0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0x592424);
+    }
+
+    public static CreateTint resolveCreateTint(String vaultColor) {
+        if (vaultColor == null || vaultColor.isBlank() || !VaultConfig.VIBRANT_COLORS.get()) {
+            return CreateTint.DEFAULT;
+        }
+        String normalized = vaultColor.toLowerCase(Locale.ROOT);
+        Integer vColor = VIBRANT_COLORS.get(normalized);
+        if (vColor == null) {
+            return CreateTint.DEFAULT;
+        }
+        return switch (normalized) {
+            case "black" -> new CreateTint(0x5A5E66, 0x6E737D, 0x7A7F8A, 0xF5EFE6);
+            case "white" -> new CreateTint(0xF5F7FA, 0xFAFBFD, 0xFFFFFF, 0x3D2B1F);
+            default -> {
+                int titleRgb = switch (normalized) {
+                    case "blue", "purple", "brown", "green", "red", "gray", "cyan" -> 0xF5EFE6;
+                    default -> 0x3D231C;
+                };
+                yield new CreateTint(
+                        blend(0xFFFFFF, vColor, 0.52f),
+                        blend(0xFFFFFF, vColor, 0.36f),
+                        blend(0xFFFFFF, vColor, 0.24f),
+                        titleRgb
+                );
+            }
+        };
+    }
+
+    private static int blend(int baseRgb, int tintRgb, float amount) {
+        float inv = 1.0f - amount;
+        int r = Math.round(((baseRgb >> 16) & 0xFF) * inv + ((tintRgb >> 16) & 0xFF) * amount);
+        int g = Math.round(((baseRgb >> 8) & 0xFF) * inv + ((tintRgb >> 8) & 0xFF) * amount);
+        int b = Math.round((baseRgb & 0xFF) * inv + (tintRgb & 0xFF) * amount);
+        return (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, b);
+    }
+
     private static int multiplyColors(int color, int factor) {
         int r = (color >> 16) & 0xFF;
         int g = (color >> 8) & 0xFF;

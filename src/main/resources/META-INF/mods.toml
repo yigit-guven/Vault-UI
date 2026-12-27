@@ -46,3 +46,10 @@ description='''${mod_description}'''
     versionRange="[${create_shared_version},)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="create_vibrant_vaults"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"

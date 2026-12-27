@@ -202,7 +202,9 @@ tasks.named('runclient').configure {
             return lower.endsWith('.jar') &&
                     (lower.startsWith('create-') || lower.startsWith('create_')) &&
                     !lower.startsWith('create_shared') &&
-                    !lower.startsWith('create-shared')
+                    !lower.startsWith('create-shared') &&
+                    !lower.startsWith('create_vibrant_vaults') &&
+                    !lower.startsWith('create-vibrant-vaults')
         }
 
         if (existingCreateJar != null) {
@@ -232,6 +234,43 @@ tasks.named('runclient').configure {
                 }
             } else {
                 logger.warn("Could not query Modrinth for Create (${res.error}). Place the Create JAR in run/mods/ manually if needed.")
+            }
+        }
+
+        // 3. Stage optional Create: Vibrant Vaults JAR from Modrinth
+        def existingVibrantJar = modsDir.listFiles()?.find { File f ->
+            if (!f.isFile() || f.length() == 0L) return false
+            def lower = f.name.toLowerCase(Locale.ROOT)
+            return lower.endsWith('.jar') &&
+                    (lower.startsWith('create_vibrant_vaults') || lower.startsWith('create-vibrant-vaults'))
+        }
+
+        if (existingVibrantJar != null) {
+            logger.lifecycle("Reusing existing Create: Vibrant Vaults JAR in run/mods/: ${existingVibrantJar.name}")
+        } else {
+            def loadersParam = URLEncoder.encode("[\"${loader}\"]", 'UTF-8')
+            def gameVerParam = URLEncoder.encode("[\"${mcVersion}\"]", 'UTF-8')
+            def url = "https://api.modrinth.com/v2/project/create-vibrant-vaults/version?loaders=${loadersParam}&game_versions=${gameVerParam}"
+            def res = csFetchUrl(url, false)
+            if (res.status >= 200 && res.status < 300 && res.body) {
+                def versions = new JsonSlurper().parseText(res.body)
+                if (versions instanceof List && !versions.isEmpty()) {
+                    def latest = versions[0]
+                    def primaryFile = latest?.files?.find { it?.primary == true } ?: (latest?.files ? latest.files[0] : null)
+                    if (primaryFile?.url && primaryFile?.filename) {
+                        def cached = new File(cacheDir, primaryFile.filename.toString())
+                        if (!cached.isFile() || cached.length() == 0L) {
+                            logger.lifecycle("Downloading Create: Vibrant Vaults (${latest.version_number}): ${primaryFile.filename}...")
+                            csDownloadFile(primaryFile.url.toString(), cached, false)
+                        }
+                        Files.copy(cached.toPath(), new File(modsDir, cached.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        logger.lifecycle("Staged Create: Vibrant Vaults JAR: ${cached.name}")
+                    }
+                } else {
+                    logger.warn("No Create: Vibrant Vaults version found on Modrinth for ${mcVersion} (${loader}). Skipping optional mod.")
+                }
+            } else {
+                logger.warn("Could not query Modrinth for Create: Vibrant Vaults (${res.error}). Skipping optional mod.")
             }
         }
     }

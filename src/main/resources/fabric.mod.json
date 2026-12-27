@@ -11,5 +11,8 @@
     "revel_lib": ">=${revel_lib_version}",
     "create": "*",
     "create_shared": ">=${create_shared_version}"
+  },
+  "suggests": {
+    "create_vibrant_vaults": "*"
   }
 }

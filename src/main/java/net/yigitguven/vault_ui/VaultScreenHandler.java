@@ -50,6 +50,7 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final String TAG_SEARCH = "search";
     private static final String TAG_JEI_SYNC = "jeiSync";
     private static final String TAG_TOTAL_SLOTS = "totalSlots";
+    private static final String TAG_COLOR = "color";
 
     private static final Map<BlockPos, SessionState> SERVER_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, SessionState> CLIENT_SESSIONS = new ConcurrentHashMap<>();
@@ -176,6 +177,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         DataTag tag = new DataTag();
         tag.putBlockPos(TAG_POS, pos);
         tag.putInt(TAG_TOTAL_SLOTS, vault.getSlotCount());
+        vault.getVaultColor().ifPresent(c -> tag.putString(TAG_COLOR, c));
 
         if (player != null) {
             NetworkService.INSTANCE.sendToPlayer(player.uuid(), VaultUiMod.VAULT_SYNC_PACKET, tag);
@@ -230,6 +232,7 @@ public final class VaultScreenHandler implements ScreenHandler {
 
         boolean allowInsert = !VaultConfig.PREVENT_ITEM_INSERTION.get();
         boolean allowExtract = !VaultConfig.PREVENT_ITEM_RETRIEVAL.get();
+        VaultTheme.CreateTint tint = VaultTheme.resolveCreateTint(resolveVaultColor(world, pos));
 
         ScreenSettings.Builder builder = ScreenSettings.builder("")
                 .size(224, 262)
@@ -237,29 +240,39 @@ public final class VaultScreenHandler implements ScreenHandler {
                 .showPlayerInventory(true);
 
         // 1. Create Stock Keeper parchment ribbon + carved dark-oak search header
-        builder.addWidget(TextureWidget.of("bg_header", 0, 0, 224, 36, TEX_STOCK_KEEPER, 16, 0));
+        builder.addWidget(TextureWidget.of("bg_header", 0, 0, 224, 36, TEX_STOCK_KEEPER, 16, 0)
+                .withTint(tint.frameTintRgb()));
 
         // 2. Repeatable Create dark-oak & iron-framed body (y = 36..144, 108px tall)
         for (int i = 0; i < 5; i++) {
-            builder.addWidget(TextureWidget.of("bg_body_" + i, 8, 36 + i * 20, 208, 20, TEX_STOCK_KEEPER, 24, 48));
+            builder.addWidget(TextureWidget.of("bg_body_" + i, 8, 36 + i * 20, 208, 20, TEX_STOCK_KEEPER, 24, 48)
+                    .withTint(tint.frameTintRgb()));
         }
-        builder.addWidget(TextureWidget.of("bg_body_5", 8, 136, 208, 8, TEX_STOCK_KEEPER, 24, 48));
+        builder.addWidget(TextureWidget.of("bg_body_5", 8, 136, 208, 8, TEX_STOCK_KEEPER, 24, 48)
+                .withTint(tint.frameTintRgb()));
 
         // 3. Create beveled stone/iron bottom rim (y = 144..160)
-        builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, TEX_STOCK_KEEPER, 24, 144));
+        builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, TEX_STOCK_KEEPER, 24, 144)
+                .withTint(tint.frameTintRgb()));
 
         // 4. Arrow-free Create Player Inventory panel centered at x = 24 (y = 162..262)
-        builder.addWidget(TextureWidget.of("bg_player_inv_top", 24, 162, 176, 97, TEX_PLAYER_INV, 0, 0));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bl", 24, 259, 4, 3, TEX_PLAYER_INV, 0, 97));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bm1", 28, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
-        builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97));
+        builder.addWidget(TextureWidget.of("bg_player_inv_top", 24, 162, 176, 97, TEX_PLAYER_INV, 0, 0)
+                .withTint(tint.invTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_player_inv_bl", 24, 259, 4, 3, TEX_PLAYER_INV, 0, 97)
+                .withTint(tint.invTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_player_inv_bm1", 28, 259, 84, 3, TEX_PLAYER_INV, 80, 97)
+                .withTint(tint.invTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97)
+                .withTint(tint.invTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97)
+                .withTint(tint.invTintRgb()));
 
         // 5. Header title on parchment ribbon, Create JEI sync icon button + tooltip, borderless search bar
-        builder.addWidget(new LabelWidget("title", 112, 4, "Item Vault", 0x592424, true, false));
+        builder.addWidget(new LabelWidget("title", 112, 4, "Item Vault", tint.titleRgb(), true, false));
 
         int syncU = 160 + (Math.floorMod(jeiSyncMode, 4)) * 16;
-        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176));
+        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176)
+                .withTint(tint.frameTintRgb()));
         builder.addWidget(new ButtonWidget("jei_sync_btn", 25, 18, 15, 15, "", ACTION_JEI_SYNC, true)
                 .withTooltip(jeiSyncTooltip(jeiSyncMode)));
 
@@ -275,7 +288,7 @@ public final class VaultScreenHandler implements ScreenHandler {
                     "vslot_bg_" + row + "_" + col,
                     sx, sy, 18, 18,
                     TEX_STOCK_KEEPER, 32, 200
-            ));
+            ).withTint(tint.slotTintRgb()));
             builder.addWidget(new SlotWidget(
                     "vslot_" + row + "_" + col,
                     slotIndex,
@@ -288,7 +301,8 @@ public final class VaultScreenHandler implements ScreenHandler {
         // 7. Create scrollbar thumb (only shown when vault exceeds 54 visible slots)
         if (maxScrollRow > 0) {
             int thumbY = 37 + Math.round((88.0f * scrollRow) / maxScrollRow);
-            builder.addWidget(TextureWidget.of("scrollbar_thumb", 197, thumbY, 5, 20, TEX_STOCK_KEEPER, 219, 192));
+            builder.addWidget(TextureWidget.of("scrollbar_thumb", 197, thumbY, 5, 20, TEX_STOCK_KEEPER, 219, 192)
+                    .withTint(tint.frameTintRgb()));
         }
 
         return builder.build();
@@ -341,6 +355,20 @@ public final class VaultScreenHandler implements ScreenHandler {
         SessionState state = session(world, pos);
         int next = state.scrollRow + (deltaY > 0 ? -1 : 1);
         state.scrollRow = Math.max(0, Math.min(next, maxScrollRow));
+    }
+
+    private static String resolveVaultColor(WorldAccess world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            Optional<VaultAccess> vaultOpt = CreateWorldService.INSTANCE.getVault(world, pos);
+            if (vaultOpt.isPresent()) {
+                return vaultOpt.get().getVaultColor().orElse(null);
+            }
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.get(pos);
+        if (snapshot != null && snapshot.contains(TAG_COLOR)) {
+            return snapshot.getString(TAG_COLOR);
+        }
+        return null;
     }
 
     private static int resolveTotalSlots(WorldAccess world, BlockPos pos) {
