@@ -1,0 +1,238 @@
+import groovy.json.JsonSlurper
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.regex.Pattern
+
+// Inherit Revel Lib's runclient, runClient, buildCommon, and loader launcher harness
+apply from: file('gradle/revel-runclient.gradle')
+
+def csRequestedTasks = new ArrayList<String>(gradle.startParameter.taskNames)
+def csWantsRunClient = csRequestedTasks.any { it.equalsIgnoreCase('runclient') }
+
+def csParsedLoader = (project.findProperty('loader') ?: '').toString().trim()
+def csParsedMcVersion = (project.findProperty('mc') ?: project.findProperty('mcVersion') ?: '').toString().trim()
+
+def csMcPattern = ~/^(\d+\.\d+(?:\.\d+)*(?:-[a-zA-Z0-9._-]+)?|\d+w\d+[a-z])$/
+def csLoaderPattern = ~/^[a-zA-Z][a-zA-Z0-9_-]*$/
+
+if (csWantsRunClient) {
+    for (String token : csRequestedTasks) {
+        if (token.equalsIgnoreCase('runclient') || token.startsWith(':')) {
+            continue
+        }
+        if (csParsedMcVersion.isEmpty() && (token ==~ csMcPattern)) {
+            csParsedMcVersion = token
+        } else if (csParsedLoader.isEmpty() && (token ==~ csLoaderPattern)) {
+            csParsedLoader = token.toLowerCase(Locale.ROOT)
+        }
+    }
+}
+
+def csParseVersionTuple = { String raw ->
+    if (raw == null) return null
+    def cleaned = raw.trim()
+    if (cleaned.startsWith('v') || cleaned.startsWith('V')) cleaned = cleaned.substring(1)
+    def dashIdx = cleaned.indexOf('-')
+    if (dashIdx >= 0) cleaned = cleaned.substring(0, dashIdx)
+    if (!(cleaned ==~ /^\d+(?:\.\d+)*$/)) return null
+    def parts = cleaned.tokenize('.').collect { it as int }
+    while (parts.size() < 4) parts.add(0)
+    return [raw: raw.trim(), base4: parts.subList(0, 4), parts: parts]
+}
+
+def csCompareBase4 = { List<Integer> a, List<Integer> b ->
+    for (int i = 0; i < 4; i++) {
+        int cmp = Integer.compare(a[i], b[i])
+        if (cmp != 0) return cmp
+    }
+    return 0
+}
+
+def csResolveGithubToken = {
+    def token = project.findProperty('gpr.key')?.toString()?.trim()
+    if (!token) token = System.getenv('GITHUB_TOKEN')?.trim()
+    return token ?: null
+}
+
+def csFetchUrl = { String urlString, boolean githubApi = false ->
+    String current = urlString
+    String token = csResolveGithubToken()
+    for (int redirects = 0; redirects < 6; redirects++) {
+        def conn = (HttpURLConnection) new URL(current).openConnection()
+        conn.instanceFollowRedirects = false
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty('User-Agent', 'Create-Shared-RunClient')
+        if (githubApi) conn.setRequestProperty('Accept', 'application/vnd.github+json')
+        if (token && (current.contains('api.github.com') || current.contains('github.com'))) {
+            conn.setRequestProperty('Authorization', "Bearer ${token}")
+        }
+        int status = conn.responseCode
+        if (status in [301, 302, 303, 307, 308]) {
+            def loc = conn.getHeaderField('Location')
+            conn.disconnect()
+            if (!loc) return [status: status, body: '', error: 'Redirect missing Location header']
+            current = loc
+            continue
+        }
+        def stream = (status >= 200 && status < 300) ? conn.inputStream : conn.errorStream
+        def text = stream != null ? stream.getText('UTF-8') : ''
+        conn.disconnect()
+        return [status: status, body: text, error: status >= 200 && status < 300 ? null : "HTTP ${status}"]
+    }
+    return [status: 0, body: '', error: 'Too many redirects']
+}
+
+def csDownloadFile = { String urlString, File destFile, boolean octetStream = false ->
+    String current = urlString
+    String token = csResolveGithubToken()
+    for (int redirects = 0; redirects < 6; redirects++) {
+        def conn = (HttpURLConnection) new URL(current).openConnection()
+        conn.instanceFollowRedirects = false
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        conn.setRequestProperty('User-Agent', 'Create-Shared-RunClient')
+        if (octetStream) conn.setRequestProperty('Accept', 'application/octet-stream')
+        if (token && (current.contains('api.github.com') || current.contains('github.com'))) {
+            conn.setRequestProperty('Authorization', "Bearer ${token}")
+        }
+        int status = conn.responseCode
+        if (status in [301, 302, 303, 307, 308]) {
+            def loc = conn.getHeaderField('Location')
+            conn.disconnect()
+            if (!loc) throw new IOException("Redirect missing Location header for ${urlString}")
+            current = loc
+            continue
+        }
+        if (status < 200 || status >= 300) {
+            conn.disconnect()
+            throw new IOException("Failed to download ${urlString}: HTTP ${status}")
+        }
+        destFile.parentFile.mkdirs()
+        def tmpFile = new File(destFile.parentFile, "${destFile.name}.part")
+        conn.inputStream.withStream { input ->
+            tmpFile.withOutputStream { output -> input.transferTo(output) }
+        }
+        conn.disconnect()
+        Files.move(tmpFile.toPath(), destFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return
+    }
+    throw new IOException("Too many redirects while downloading ${urlString}")
+}
+
+tasks.named('runclient').configure {
+    description = 'Stages Create, Create Shared, Revel Lib, and your mod JAR into run/mods/ and launches the client: ./gradlew runclient <loader> <mcVersion>'
+
+    doFirst {
+        def loader = csParsedLoader?.trim()?.toLowerCase(Locale.ROOT)
+        def mcVersion = csParsedMcVersion?.trim()
+        if (!loader || !mcVersion) {
+            return // revel-runclient.gradle will print usage
+        }
+
+        def runDir = new File(rootProject.projectDir, 'run')
+        def modsDir = new File(runDir, 'mods')
+        modsDir.mkdirs()
+        def cacheDir = new File(rootProject.projectDir, '.gradle/create-shared-runclient/jars')
+        cacheDir.mkdirs()
+
+        // 1. Stage Create Shared JAR
+        def csVersionRaw = project.findProperty('create_shared_version')?.toString()?.trim()
+        def minParsed = csParseVersionTuple(csVersionRaw)
+        def csAssetRegex = Pattern.compile(
+                '^create[_-]shared-([0-9]+(?:\\.[0-9]+)*)-' + Pattern.quote(mcVersion) + '-' + Pattern.quote(loader) + '\\.jar$',
+                Pattern.CASE_INSENSITIVE
+        )
+
+        File existingCsJar = modsDir.listFiles()?.find { File f ->
+            f.isFile() && f.length() > 0L && csAssetRegex.matcher(f.name).matches()
+        }
+
+        if (existingCsJar != null) {
+            logger.lifecycle("Reusing existing Create Shared JAR in run/mods/: ${existingCsJar.name}")
+        } else if (minParsed != null) {
+            List<Integer> minVer = new ArrayList<Integer>(minParsed.base4)
+            List<Integer> maxVer = new ArrayList<Integer>([minVer[0], minVer[1], minVer[2] + 1, minVer[3]])
+            def repoSlug = (project.findProperty('create_shared_repo_slug') ?: 'reveltechnologies/Create-Shared').toString().trim()
+            def releasesRes = csFetchUrl("https://api.github.com/repos/${repoSlug}/releases?per_page=30", true)
+            if (releasesRes.status >= 200 && releasesRes.status < 300 && releasesRes.body) {
+                def releases = new JsonSlurper().parseText(releasesRes.body)
+                def selected = null
+                def selectedVer = null
+                for (def rel : releases) {
+                    def tagVer = csParseVersionTuple(rel?.tag_name?.toString())
+                    if (tagVer == null || csCompareBase4(tagVer.base4, minVer) < 0 || csCompareBase4(tagVer.base4, maxVer) >= 0) {
+                        continue
+                    }
+                    for (def asset : (rel?.assets ?: [])) {
+                        def name = asset?.name?.toString() ?: ''
+                        def lower = name.toLowerCase(Locale.ROOT)
+                        if (lower.endsWith('-sources.jar') || lower.endsWith('-javadoc.jar')) continue
+                        if (csAssetRegex.matcher(name).matches()) {
+                            if (selectedVer == null || csCompareBase4(tagVer.base4, selectedVer.base4) > 0) {
+                                selected = asset
+                                selectedVer = tagVer
+                            }
+                        }
+                    }
+                }
+                if (selected != null) {
+                    def cached = new File(cacheDir, selected.name.toString())
+                    if (!cached.isFile() || cached.length() == 0L) {
+                        logger.lifecycle("Downloading ${selected.name} from GitHub Releases...")
+                        csDownloadFile(selected.url.toString(), cached, true)
+                    }
+                    Files.copy(cached.toPath(), new File(modsDir, cached.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    logger.lifecycle("Staged Create Shared JAR: ${cached.name}")
+                } else {
+                    logger.warn("No Create Shared release JAR found for ${mcVersion}-${loader} in [${minVer.join('.')}, ${maxVer.join('.')}). Place it in run/mods/ manually if needed.")
+                }
+            } else {
+                logger.warn("Could not query Create Shared releases (${releasesRes.error}). Place create_shared-<ver>-${mcVersion}-${loader}.jar in run/mods/ manually if needed.")
+            }
+        }
+
+        // 2. Stage Create Mod JAR from Modrinth
+        def existingCreateJar = modsDir.listFiles()?.find { File f ->
+            if (!f.isFile() || f.length() == 0L) return false
+            def lower = f.name.toLowerCase(Locale.ROOT)
+            return lower.endsWith('.jar') &&
+                    (lower.startsWith('create-') || lower.startsWith('create_')) &&
+                    !lower.startsWith('create_shared') &&
+                    !lower.startsWith('create-shared')
+        }
+
+        if (existingCreateJar != null) {
+            logger.lifecycle("Reusing existing Create mod JAR in run/mods/: ${existingCreateJar.name}")
+        } else {
+            def modrinthSlug = loader == 'fabric' ? 'create-fabric' : 'create'
+            def loadersParam = URLEncoder.encode("[\"${loader}\"]", 'UTF-8')
+            def gameVerParam = URLEncoder.encode("[\"${mcVersion}\"]", 'UTF-8')
+            def url = "https://api.modrinth.com/v2/project/${modrinthSlug}/version?loaders=${loadersParam}&game_versions=${gameVerParam}"
+            def res = csFetchUrl(url, false)
+            if (res.status >= 200 && res.status < 300 && res.body) {
+                def versions = new JsonSlurper().parseText(res.body)
+                if (versions instanceof List && !versions.isEmpty()) {
+                    def latest = versions[0]
+                    def primaryFile = latest?.files?.find { it?.primary == true } ?: (latest?.files ? latest.files[0] : null)
+                    if (primaryFile?.url && primaryFile?.filename) {
+                        def cached = new File(cacheDir, primaryFile.filename.toString())
+                        if (!cached.isFile() || cached.length() == 0L) {
+                            logger.lifecycle("Downloading Create (${latest.version_number}): ${primaryFile.filename}...")
+                            csDownloadFile(primaryFile.url.toString(), cached, false)
+                        }
+                        Files.copy(cached.toPath(), new File(modsDir, cached.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        logger.lifecycle("Staged Create mod JAR: ${cached.name}")
+                    }
+                } else {
+                    logger.warn("No Create mod version found on Modrinth for ${mcVersion} (${loader}). Place the Create JAR in run/mods/ manually if needed.")
+                }
+            } else {
+                logger.warn("Could not query Modrinth for Create (${res.error}). Place the Create JAR in run/mods/ manually if needed.")
+            }
+        }
+    }
+}
