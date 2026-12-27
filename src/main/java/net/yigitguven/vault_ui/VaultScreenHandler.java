@@ -55,10 +55,13 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final Map<BlockPos, SessionState> CLIENT_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, DataTag> CLIENT_SNAPSHOTS = new ConcurrentHashMap<>();
 
+    // Player-wide saved recipe viewer sync preference (separate client/server fields avoid double-stepping in singleplayer)
+    private static volatile int clientJeiSyncMode = VaultConfig.getSavedJeiSyncMode();
+    private static volatile int serverJeiSyncMode = VaultConfig.getSavedJeiSyncMode();
+
     private static final class SessionState {
         int scrollRow = 0;
         String search = "";
-        int jeiSyncMode = 0; // 0: Sync Both, 1: From JEI, 2: To JEI, 3: Off
         final List<Integer> slotOrder = new ArrayList<>();
         final Set<Integer> knownOccupied = new HashSet<>();
     }
@@ -186,7 +189,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         SessionState state = session(world, pos);
         out.putInt(TAG_SCROLL_ROW, state.scrollRow);
         out.putString(TAG_SEARCH, state.search);
-        out.putInt(TAG_JEI_SYNC, state.jeiSyncMode);
+        out.putInt(TAG_JEI_SYNC, world.isClientSide() ? clientJeiSyncMode : serverJeiSyncMode);
     }
 
     @Override
@@ -216,7 +219,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         SessionState state = session(world, pos);
         int scrollRow = syncData.getInt(TAG_SCROLL_ROW, state.scrollRow);
         String search = syncData.getString(TAG_SEARCH, state.search);
-        int jeiSyncMode = syncData.getInt(TAG_JEI_SYNC, state.jeiSyncMode);
+        int jeiSyncMode = world.isClientSide() ? clientJeiSyncMode : serverJeiSyncMode;
 
         int totalSlots = resolveTotalSlots(world, pos);
         int visibleSlots = Math.max(0, Math.min(PAGE_SIZE, totalSlots));
@@ -303,8 +306,12 @@ public final class VaultScreenHandler implements ScreenHandler {
     @Override
     public void onButtonClick(WorldAccess world, BlockPos pos, String actionId) {
         if (ACTION_JEI_SYNC.equals(actionId)) {
-            SessionState state = session(world, pos);
-            state.jeiSyncMode = (state.jeiSyncMode + 1) % 4;
+            if (world.isClientSide()) {
+                clientJeiSyncMode = (clientJeiSyncMode + 1) % 4;
+                VaultConfig.saveJeiSyncMode(clientJeiSyncMode);
+            } else {
+                serverJeiSyncMode = (serverJeiSyncMode + 1) % 4;
+            }
         }
     }
 
