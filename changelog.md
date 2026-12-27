@@ -1,3 +1,12 @@
+## [2.0.2] - 2026-12-27
+
+### Fixed
+- **Recipe Viewer Search Sync**: Fixed JEI/EMI search synchronization across all 4 sync modes by upgrading to Revel Lib `1.0.1.2`.
+- **JEI/EMI Search Bar Overlap**: Resized the Vault UI to `224×224` (4 visible vault rows with smooth scrolling) so the bottom player inventory never overlaps JEI/EMI's search bar.
+
+### Changed
+- **Dev Client**: Added optional JEI auto-staging to `create-shared-runclient.gradle` for testing recipe viewer sync.
+
 ## [2.0.1] - 2026-12-27
 
 ### Added
