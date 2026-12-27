@@ -10,10 +10,12 @@
 
 ## Features
 
-- **Unified Storage View**: Aggregates identical stacks across the entire Item Vault structure with compact counts (`1.2k`, `1.5M`).
-- **Fullness Tracking**: Real-time fullness bar tracking both item totals and occupied slots, plus hover tooltip stats.
-- **Searching & Sorting**: Built-in search bar and sorting by **Most Items**, **Last Edited**, **Name (A-Z)**, and **Mod ID**.
-- **Adaptive Themes**: Light mode, Dark mode, and dynamic **Create: Vibrant Vaults** color tinting.
+- **Authentic Create Style**: Built using Create's own Stock Keeper, Player Inventory, and pixel count font textures — zero duplicated Create assets.
+- **Scrollable Interactive Slots**: Real interactive vault slots scaled to the actual vault size with mouse-wheel and draggable scrollbar scrolling.
+- **QoL Item Transfers**: Left-click takes **1** item, Shift+click moves a full stack, and **Shift+hold/drag** rapidly multi-transfers items.
+- **Stable Sorting & Live Search**: Sorts by item count descending on open, keeps slot positions stable while open, and supports live search with a persistent **Recipe Viewer Sync** button (Create's localized tooltips included).
+- **Optional Create: Vibrant Vaults Integration**: Displays each vault's localized display name and selectively tints the ribbon, casing rails, bottom rim, title, and scrollbar to match the vault's dye color.
+- **Smart Interaction Bypass**: Right-clicking a vault with funnels, chutes, packagers, stock links, wrenches, hoppers, pipes, or other vault blocks interacts normally instead of opening the UI.
 - **Server Transfer Controls**: Configurable flags to prevent direct vault withdrawals or deposits.
 - **Multi-Version & Cross-Loader**: Single universal Java 17 JAR targeting **Forge**, **NeoForge**, and **Fabric** via Create: Shared and Revel Lib.
 
@@ -22,14 +24,16 @@
 ## Requirements
 
 - **Create**
-- **[Create: Shared](https://github.com/reveltechnologies/Create-Shared)**
-- **[Revel Lib](https://github.com/reveltechnologies/Revel-Lib)**
+- **[Create: Shared](https://github.com/reveltechnologies/Create-Shared)** (`1.0.0.2+`)
+- **[Revel Lib](https://github.com/reveltechnologies/Revel-Lib)** (`1.0.1.1+`)
+- *Optional:* **[Create: Vibrant Vaults](https://github.com/ZLT9/create-vibrant-vaults)**
 
 ## Usage
 
 1. **Open UI**: Right-click any block of a Create Item Vault (or compatible Vibrant Vault).
-2. **Expand Vault**: Hold an Item Vault block while right-clicking (or sneak-click) to place/expand normally.
-3. **Deposit / Withdraw**: Click an item to withdraw up to a stack, or click **`+`** to deposit your held item.
+2. **Attach / Expand**: Hold a vault block, funnel, chute, packager, wrench, or other logistics item while right-clicking (or sneak-click) to interact normally.
+3. **Transfer Items**: Left-click to take **1** item, Shift+click to move a full stack, or hold **Shift + Left Mouse** and drag across slots to multi-transfer.
+4. **Scroll & Search**: Scroll with the mouse wheel or drag the scrollbar when a vault exceeds 54 slots. Click the sync icon beside the search bar to cycle Recipe Viewer Sync modes (saved across vaults and restarts).
 
 ---
 

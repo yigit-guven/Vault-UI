@@ -1,3 +1,22 @@
+## [2.0.1] - 2026-12-27
+
+### Added
+- **Create: Vibrant Vaults Support**: Added `create_vibrant_vaults` as an optional dependency (with automatic `runclient` staging) and selective accent-tinted UI variants painting the title ribbon, outer casing rails, bottom rim, title text, and scrollbar while keeping the oak interior, slots, and player inventory natural.
+- **Dynamic Localized Titles**: Displays each vault block's localized Minecraft display name instead of a hardcoded `"Item Vault"` label.
+- **Persistent Recipe Viewer Sync**: Saved the Create Stock Keeper sync mode per player across all vaults and game restarts (`config/vault_ui-client.properties`) with Create's own localized tooltip descriptions.
+- **Create Visuals & Animations**: Added Create's custom pixel count font (`0123456789.KMB`), 180 ms slot click bounce animation, and right-click hand swing animation.
+- **Scrolling & Inventory QoL**: Replaced pagination with mouse-wheel + draggable scrollbar scrolling (disabled when not needed), dynamic slot count matching real vault capacity, single-click takes `1`, Shift+click moves full stacks, and Shift+hold/drag multi-transfers items.
+- **Stable Open-Instance Ordering**: Sorts vault slots by item count descending on open, keeps positions frozen while open (search remains live and exempt), and appends newly inserted items after the last occupied slot.
+- **Smart Interaction Bypass**: Right-clicking with vault-interacting items (funnels, chutes, packagers, stock links, frogports, display links, wrenches, hoppers, pipes, cables, etc.) performs the normal interaction instead of opening the Vault UI.
+
+### Changed
+- **Author & Dependencies**: Changed author to `Yigit_Guven`; updated dependencies to Revel Lib `1.0.1.1` and Create: Shared `1.0.0.2`.
+
+## [2.0.0] - 2026-12-27
+
+### Added
+- Rebuilt Create: Vault UI as a single universal Java 17 mod powered by **Create: Shared** and **Revel Lib**, styled using Create's own built-in Stock Keeper, Player Inventory, and widget textures.
+
 ## [1.0.0-beta10] - 2026-07-18
 
 ### Added
