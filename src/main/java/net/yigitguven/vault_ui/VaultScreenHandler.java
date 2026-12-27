@@ -239,46 +239,54 @@ public final class VaultScreenHandler implements ScreenHandler {
                 .syncIntervalTicks(5)
                 .showPlayerInventory(true);
 
-        // 1. Create Stock Keeper parchment ribbon + carved dark-oak search header
-        builder.addWidget(TextureWidget.of("bg_header", 0, 0, 224, 36, TEX_STOCK_KEEPER, 16, 0)
-                .withTint(tint.frameTintRgb()));
+        // 1. Top title ribbon (accent-tinted for Vibrant Vaults)
+        builder.addWidget(TextureWidget.of("bg_header_ribbon", 0, 0, 224, 16, TEX_STOCK_KEEPER, 16, 0)
+                .withTint(tint.ribbonTintRgb()));
 
-        // 2. Repeatable Create dark-oak & iron-framed body (y = 36..144, 108px tall)
+        // Search row: tinted outer casing rails + natural dark-oak search bar interior
+        builder.addWidget(TextureWidget.of("bg_search_l", 8, 16, 8, 20, TEX_STOCK_KEEPER, 24, 16)
+                .withTint(tint.trimTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_search_mid", 16, 16, 192, 20, TEX_STOCK_KEEPER, 32, 16));
+        builder.addWidget(TextureWidget.of("bg_search_r", 208, 16, 8, 20, TEX_STOCK_KEEPER, 224, 16)
+                .withTint(tint.trimTintRgb()));
+
+        // 2. Repeatable body (y = 36..144): tinted outer casing rails + natural oak interior
         for (int i = 0; i < 5; i++) {
-            builder.addWidget(TextureWidget.of("bg_body_" + i, 8, 36 + i * 20, 208, 20, TEX_STOCK_KEEPER, 24, 48)
-                    .withTint(tint.frameTintRgb()));
+            int y = 36 + i * 20;
+            builder.addWidget(TextureWidget.of("bg_body_l_" + i, 8, y, 8, 20, TEX_STOCK_KEEPER, 24, 48)
+                    .withTint(tint.trimTintRgb()));
+            builder.addWidget(TextureWidget.of("bg_body_m_" + i, 16, y, 192, 20, TEX_STOCK_KEEPER, 32, 48));
+            builder.addWidget(TextureWidget.of("bg_body_r_" + i, 208, y, 8, 20, TEX_STOCK_KEEPER, 224, 48)
+                    .withTint(tint.trimTintRgb()));
         }
-        builder.addWidget(TextureWidget.of("bg_body_5", 8, 136, 208, 8, TEX_STOCK_KEEPER, 24, 48)
-                .withTint(tint.frameTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_body_l_5", 8, 136, 8, 8, TEX_STOCK_KEEPER, 24, 48)
+                .withTint(tint.trimTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_body_m_5", 16, 136, 192, 8, TEX_STOCK_KEEPER, 32, 48));
+        builder.addWidget(TextureWidget.of("bg_body_r_5", 208, 136, 8, 8, TEX_STOCK_KEEPER, 224, 48)
+                .withTint(tint.trimTintRgb()));
 
-        // 3. Create beveled stone/iron bottom rim (y = 144..160)
+        // 3. Beveled bottom rim (accent-tinted for Vibrant Vaults)
         builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, TEX_STOCK_KEEPER, 24, 144)
-                .withTint(tint.frameTintRgb()));
+                .withTint(tint.trimTintRgb()));
 
-        // 4. Arrow-free Create Player Inventory panel centered at x = 24 (y = 162..262)
-        builder.addWidget(TextureWidget.of("bg_player_inv_top", 24, 162, 176, 97, TEX_PLAYER_INV, 0, 0)
-                .withTint(tint.invTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bl", 24, 259, 4, 3, TEX_PLAYER_INV, 0, 97)
-                .withTint(tint.invTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bm1", 28, 259, 84, 3, TEX_PLAYER_INV, 80, 97)
-                .withTint(tint.invTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97)
-                .withTint(tint.invTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97)
-                .withTint(tint.invTintRgb()));
+        // 4. Arrow-free Create Player Inventory panel centered at x = 24 (y = 162..262, untouched natural silver)
+        builder.addWidget(TextureWidget.of("bg_player_inv_top", 24, 162, 176, 97, TEX_PLAYER_INV, 0, 0));
+        builder.addWidget(TextureWidget.of("bg_player_inv_bl", 24, 259, 4, 3, TEX_PLAYER_INV, 0, 97));
+        builder.addWidget(TextureWidget.of("bg_player_inv_bm1", 28, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
+        builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
+        builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97));
 
-        // 5. Header title on parchment ribbon, Create JEI sync icon button + tooltip, borderless search bar
+        // 5. Header title on painted ribbon, natural Create JEI sync icon button + tooltip, borderless search bar
         builder.addWidget(new LabelWidget("title", 112, 4, "Item Vault", tint.titleRgb(), true, false));
 
         int syncU = 160 + (Math.floorMod(jeiSyncMode, 4)) * 16;
-        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176)
-                .withTint(tint.frameTintRgb()));
+        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176));
         builder.addWidget(new ButtonWidget("jei_sync_btn", 25, 18, 15, 15, "", ACTION_JEI_SYNC, true)
                 .withTooltip(jeiSyncTooltip(jeiSyncMode)));
 
         builder.addWidget(new TextFieldWidget("search", 65, 22, 108, 10, search, "Search...", 50, ACTION_SEARCH));
 
-        // 6. Centered interactive Create vault slots scaled to the actual vault capacity (up to 9x6 = 54 visible)
+        // 6. Centered interactive natural oak vault slots scaled to actual vault capacity (up to 9x6 = 54 visible)
         for (int slotIndex = 0; slotIndex < visibleSlots; slotIndex++) {
             int row = slotIndex / COLUMNS;
             int col = slotIndex % COLUMNS;
@@ -288,7 +296,7 @@ public final class VaultScreenHandler implements ScreenHandler {
                     "vslot_bg_" + row + "_" + col,
                     sx, sy, 18, 18,
                     TEX_STOCK_KEEPER, 32, 200
-            ).withTint(tint.slotTintRgb()));
+            ));
             builder.addWidget(new SlotWidget(
                     "vslot_" + row + "_" + col,
                     slotIndex,
@@ -298,11 +306,11 @@ public final class VaultScreenHandler implements ScreenHandler {
             ));
         }
 
-        // 7. Create scrollbar thumb (only shown when vault exceeds 54 visible slots)
+        // 7. Create scrollbar thumb (accent-tinted for Vibrant Vaults, only shown when vault exceeds 54 visible slots)
         if (maxScrollRow > 0) {
             int thumbY = 37 + Math.round((88.0f * scrollRow) / maxScrollRow);
             builder.addWidget(TextureWidget.of("scrollbar_thumb", 197, thumbY, 5, 20, TEX_STOCK_KEEPER, 219, 192)
-                    .withTint(tint.frameTintRgb()));
+                    .withTint(tint.ribbonTintRgb()));
         }
 
         return builder.build();

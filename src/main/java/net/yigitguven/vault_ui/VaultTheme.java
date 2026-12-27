@@ -105,10 +105,12 @@ public record VaultTheme(
     }
 
     /**
-     * Color tinting preset for Create's built-in textures when viewing a Vibrant Vault.
+     * Selective accent tinting preset for Create's built-in textures when viewing a Vibrant Vault.
+     * Only the top ribbon, outer casing rails/bottom rim, title text, and scrollbar accent are painted;
+     * oak wood interior, search bar, slots, and player inventory remain natural Create colors.
      */
-    public record CreateTint(int frameTintRgb, int slotTintRgb, int invTintRgb, int titleRgb) {
-        public static final CreateTint DEFAULT = new CreateTint(0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0x592424);
+    public record CreateTint(int ribbonTintRgb, int trimTintRgb, int titleRgb) {
+        public static final CreateTint DEFAULT = new CreateTint(0xFFFFFF, 0xFFFFFF, 0x592424);
     }
 
     public static CreateTint resolveCreateTint(String vaultColor) {
@@ -121,17 +123,16 @@ public record VaultTheme(
             return CreateTint.DEFAULT;
         }
         return switch (normalized) {
-            case "black" -> new CreateTint(0x5A5E66, 0x6E737D, 0x7A7F8A, 0xF5EFE6);
-            case "white" -> new CreateTint(0xF5F7FA, 0xFAFBFD, 0xFFFFFF, 0x3D2B1F);
+            case "black" -> new CreateTint(0x4A4E57, 0x3E424A, 0xF5EFE6);
+            case "white" -> new CreateTint(0xF4F6FA, 0xEAECEF, 0x3D2B1F);
             default -> {
                 int titleRgb = switch (normalized) {
-                    case "blue", "purple", "brown", "green", "red", "gray", "cyan" -> 0xF5EFE6;
-                    default -> 0x3D231C;
+                    case "blue", "purple", "brown", "green", "red", "gray", "cyan", "magenta" -> 0xF8F4EC;
+                    default -> 0x3A221A;
                 };
                 yield new CreateTint(
-                        blend(0xFFFFFF, vColor, 0.52f),
-                        blend(0xFFFFFF, vColor, 0.36f),
-                        blend(0xFFFFFF, vColor, 0.24f),
+                        blend(0xFFFFFF, vColor, 0.58f),
+                        blend(0xFFFFFF, vColor, 0.68f),
                         titleRgb
                 );
             }
