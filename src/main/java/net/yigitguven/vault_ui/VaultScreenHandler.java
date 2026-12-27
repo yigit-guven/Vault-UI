@@ -20,11 +20,14 @@ import net.yigitguven.create_shared.api.storage.VaultAccess;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -56,11 +59,96 @@ public final class VaultScreenHandler implements ScreenHandler {
         int scrollRow = 0;
         String search = "";
         int jeiSyncMode = 0; // 0: Sync Both, 1: From JEI, 2: To JEI, 3: Off
+        final List<Integer> slotOrder = new ArrayList<>();
+        final Set<Integer> knownOccupied = new HashSet<>();
     }
 
     private static SessionState session(WorldAccess world, BlockPos pos) {
         Map<BlockPos, SessionState> map = world.isClientSide() ? CLIENT_SESSIONS : SERVER_SESSIONS;
         return map.computeIfAbsent(pos, p -> new SessionState());
+    }
+
+    /**
+     * Called when opening the vault UI: resets search/scroll and freshly sorts slots by item count descending.
+     */
+    public static void onOpen(WorldAccess world, BlockPos pos) {
+        SessionState state = session(world, pos);
+        state.scrollRow = 0;
+        state.search = "";
+        state.slotOrder.clear();
+        state.knownOccupied.clear();
+        if (!world.isClientSide()) {
+            CreateWorldService.INSTANCE.getVault(world, pos)
+                    .ifPresent(vault -> initSortedSlotOrder(vault, state));
+        }
+    }
+
+    private static void initSortedSlotOrder(VaultAccess vault, SessionState state) {
+        int slotCount = vault.getSlotCount();
+        List<Integer> occupied = new ArrayList<>();
+        List<Integer> empty = new ArrayList<>();
+        for (int i = 0; i < slotCount; i++) {
+            ItemStackData stack = vault.getStack(i);
+            if (stack != null && !stack.isEmpty()) {
+                occupied.add(i);
+            } else {
+                empty.add(i);
+            }
+        }
+        occupied.sort(Comparator
+                .<Integer>comparingInt(i -> {
+                    ItemStackData s = vault.getStack(i);
+                    return s == null ? 0 : s.count();
+                })
+                .reversed()
+                .thenComparing(i -> {
+                    ItemStackData s = vault.getStack(i);
+                    return s == null ? "" : s.itemId().path();
+                })
+                .thenComparingInt(i -> i));
+
+        state.slotOrder.clear();
+        state.slotOrder.addAll(occupied);
+        state.slotOrder.addAll(empty);
+        state.knownOccupied.clear();
+        state.knownOccupied.addAll(occupied);
+    }
+
+    /**
+     * Keeps existing slot positions stable while open; places any newly occupied slots right after the last occupied slot.
+     */
+    private static void syncOpenSlotOrder(VaultAccess vault, SessionState state) {
+        int slotCount = vault.getSlotCount();
+        if (state.slotOrder.size() != slotCount) {
+            initSortedSlotOrder(vault, state);
+            return;
+        }
+        for (int s = 0; s < slotCount; s++) {
+            ItemStackData stack = vault.getStack(s);
+            boolean hasItem = stack != null && !stack.isEmpty();
+            if (hasItem && !state.knownOccupied.contains(s)) {
+                state.knownOccupied.add(s);
+                // Place right after the last already-occupied slot without shifting existing items
+                int lastOccPos = -1;
+                int currentPos = -1;
+                for (int i = 0; i < state.slotOrder.size(); i++) {
+                    int slotIdx = state.slotOrder.get(i);
+                    if (slotIdx == s) {
+                        currentPos = i;
+                        continue;
+                    }
+                    ItemStackData other = vault.getStack(slotIdx);
+                    if (other != null && !other.isEmpty()) {
+                        lastOccPos = i;
+                    }
+                }
+                int targetPos = lastOccPos + 1;
+                if (currentPos > targetPos) {
+                    state.slotOrder.remove(currentPos);
+                    state.slotOrder.add(targetPos, s);
+                }
+            }
+        }
     }
 
     public static void receiveSyncSnapshot(DataTag payload) {
@@ -106,6 +194,23 @@ public final class VaultScreenHandler implements ScreenHandler {
         return new VaultScrollInventory(world, pos);
     }
 
+    private static String jeiSyncTooltip(int mode) {
+        return switch (Math.floorMod(mode, 4)) {
+            case 0 -> "key:create.gui.stock_keeper.jei_sync.sync_both\n"
+                    + "key:create.gui.stock_keeper.jei_sync.sync_both.description\n"
+                    + "key:create.gui.stock_keeper.click_to_cycle";
+            case 1 -> "key:create.gui.stock_keeper.jei_sync.sync_from_jei\n"
+                    + "key:create.gui.stock_keeper.jei_sync.sync_from_jei.description\n"
+                    + "key:create.gui.stock_keeper.click_to_cycle";
+            case 2 -> "key:create.gui.stock_keeper.jei_sync.sync_from_stock_keeper\n"
+                    + "key:create.gui.stock_keeper.jei_sync.sync_from_stock_keeper.description\n"
+                    + "key:create.gui.stock_keeper.click_to_cycle";
+            default -> "key:create.gui.stock_keeper.jei_sync.none\n"
+                    + "key:create.gui.stock_keeper.jei_sync.none.description\n"
+                    + "key:create.gui.stock_keeper.click_to_cycle";
+        };
+    }
+
     @Override
     public ScreenSettings buildScreen(WorldAccess world, BlockPos pos, DataTag syncData) {
         SessionState state = session(world, pos);
@@ -114,7 +219,8 @@ public final class VaultScreenHandler implements ScreenHandler {
         int jeiSyncMode = syncData.getInt(TAG_JEI_SYNC, state.jeiSyncMode);
 
         int totalSlots = resolveTotalSlots(world, pos);
-        int totalRows = Math.max(ROWS, (totalSlots + COLUMNS - 1) / COLUMNS);
+        int visibleSlots = Math.max(0, Math.min(PAGE_SIZE, totalSlots));
+        int totalRows = (totalSlots + COLUMNS - 1) / COLUMNS;
         int maxScrollRow = Math.max(0, totalRows - ROWS);
         scrollRow = Math.max(0, Math.min(scrollRow, maxScrollRow));
         state.scrollRow = scrollRow;
@@ -146,34 +252,34 @@ public final class VaultScreenHandler implements ScreenHandler {
         builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
         builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97));
 
-        // 5. Header title on parchment ribbon, Create JEI sync icon button, borderless search inside carved bar
+        // 5. Header title on parchment ribbon, Create JEI sync icon button + tooltip, borderless search bar
         builder.addWidget(new LabelWidget("title", 112, 4, "Item Vault", 0x592424, true, false));
 
         int syncU = 160 + (Math.floorMod(jeiSyncMode, 4)) * 16;
         builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176));
-        builder.addWidget(new ButtonWidget("jei_sync_btn", 25, 18, 15, 15, "", ACTION_JEI_SYNC, true));
+        builder.addWidget(new ButtonWidget("jei_sync_btn", 25, 18, 15, 15, "", ACTION_JEI_SYNC, true)
+                .withTooltip(jeiSyncTooltip(jeiSyncMode)));
 
         builder.addWidget(new TextFieldWidget("search", 65, 22, 108, 10, search, "Search...", 50, ACTION_SEARCH));
 
-        // 6. Centered 9x6 = 54 interactive vault slots (aligned with player inventory columns at x = 31..193)
-        for (int row = 0; row < ROWS; row++) {
-            for (int col = 0; col < COLUMNS; col++) {
-                int slotIndex = row * COLUMNS + col;
-                int sx = 31 + col * 18;
-                int sy = 36 + row * 18;
-                builder.addWidget(TextureWidget.of(
-                        "vslot_bg_" + row + "_" + col,
-                        sx, sy, 18, 18,
-                        TEX_STOCK_KEEPER, 32, 200
-                ));
-                builder.addWidget(new SlotWidget(
-                        "vslot_" + row + "_" + col,
-                        slotIndex,
-                        sx + 1, sy + 1,
-                        allowInsert,
-                        allowExtract
-                ));
-            }
+        // 6. Centered interactive Create vault slots scaled to the actual vault capacity (up to 9x6 = 54 visible)
+        for (int slotIndex = 0; slotIndex < visibleSlots; slotIndex++) {
+            int row = slotIndex / COLUMNS;
+            int col = slotIndex % COLUMNS;
+            int sx = 31 + col * 18;
+            int sy = 36 + row * 18;
+            builder.addWidget(TextureWidget.of(
+                    "vslot_bg_" + row + "_" + col,
+                    sx, sy, 18, 18,
+                    TEX_STOCK_KEEPER, 32, 200
+            ));
+            builder.addWidget(new SlotWidget(
+                    "vslot_" + row + "_" + col,
+                    slotIndex,
+                    sx + 1, sy + 1,
+                    allowInsert,
+                    allowExtract
+            ));
         }
 
         // 7. Create scrollbar thumb (only shown when vault exceeds 54 visible slots)
@@ -207,10 +313,13 @@ public final class VaultScreenHandler implements ScreenHandler {
         if (deltaY == 0.0) {
             return;
         }
-        SessionState state = session(world, pos);
         int totalSlots = resolveTotalSlots(world, pos);
-        int totalRows = Math.max(ROWS, (totalSlots + COLUMNS - 1) / COLUMNS);
+        int totalRows = (totalSlots + COLUMNS - 1) / COLUMNS;
         int maxScrollRow = Math.max(0, totalRows - ROWS);
+        if (maxScrollRow <= 0) {
+            return;
+        }
+        SessionState state = session(world, pos);
         int next = state.scrollRow + (deltaY > 0 ? -1 : 1);
         state.scrollRow = Math.max(0, Math.min(next, maxScrollRow));
     }
@@ -249,12 +358,18 @@ public final class VaultScreenHandler implements ScreenHandler {
 
         private int mapSlotIndex(VaultAccess vault, int visibleIndex) {
             SessionState state = session(world, pos);
-            int slotCount = vault.getSlotCount();
+            syncOpenSlotOrder(vault, state);
+
             String filter = state.search == null ? "" : state.search.trim().toLowerCase(Locale.ROOT);
             int targetIdx = state.scrollRow * COLUMNS + visibleIndex;
             if (filter.isEmpty()) {
-                return targetIdx < slotCount ? targetIdx : -1;
+                return (targetIdx >= 0 && targetIdx < state.slotOrder.size())
+                        ? state.slotOrder.get(targetIdx)
+                        : -1;
             }
+
+            // Searches are exempt from the frozen open-instance order
+            int slotCount = vault.getSlotCount();
             List<Integer> matching = new ArrayList<>();
             List<Integer> empty = new ArrayList<>();
             for (int i = 0; i < slotCount; i++) {
@@ -270,13 +385,17 @@ public final class VaultScreenHandler implements ScreenHandler {
                     }
                 }
             }
+            matching.sort(Comparator.<Integer>comparingInt(i -> {
+                ItemStackData s = vault.getStack(i);
+                return s == null ? 0 : s.count();
+            }).reversed());
             matching.addAll(empty);
-            return targetIdx < matching.size() ? matching.get(targetIdx) : -1;
+            return (targetIdx >= 0 && targetIdx < matching.size()) ? matching.get(targetIdx) : -1;
         }
 
         @Override
         public int getSlotCount() {
-            return PAGE_SIZE;
+            return Math.max(0, Math.min(PAGE_SIZE, resolveTotalSlots(world, pos)));
         }
 
         @Override
@@ -310,11 +429,13 @@ public final class VaultScreenHandler implements ScreenHandler {
                 return;
             }
             VaultAccess vault = vaultOpt.get();
+            SessionState state = session(world, pos);
             int realSlot = mapSlotIndex(vault, slot);
             boolean newEmpty = newStack == null || newStack.isEmpty();
             if (realSlot < 0) {
                 if (!newEmpty && !VaultConfig.PREVENT_ITEM_INSERTION.get()) {
                     vault.insertItem(newStack, false);
+                    syncOpenSlotOrder(vault, state);
                 }
                 return;
             }
@@ -350,11 +471,27 @@ public final class VaultScreenHandler implements ScreenHandler {
             } else if (!newEmpty && !VaultConfig.PREVENT_ITEM_INSERTION.get()) {
                 vault.insertItem(newStack, false);
             }
+            syncOpenSlotOrder(vault, state);
         }
 
         @Override
         public boolean canInsert(int slot, ResourceId itemId) {
-            return !VaultConfig.PREVENT_ITEM_INSERTION.get();
+            if (VaultConfig.PREVENT_ITEM_INSERTION.get()) {
+                return false;
+            }
+            if (world.isClientSide()) {
+                return slot >= 0 && slot < getSlotCount();
+            }
+            Optional<VaultAccess> vaultOpt = vault();
+            if (vaultOpt.isEmpty()) {
+                return false;
+            }
+            VaultAccess vault = vaultOpt.get();
+            if (mapSlotIndex(vault, slot) < 0) {
+                return false;
+            }
+            ItemStackData remainder = vault.insertItem(ItemStackData.of(itemId, 1), true);
+            return remainder == null || remainder.isEmpty();
         }
 
         @Override
