@@ -511,7 +511,7 @@ plugins {
 rootProject.name = 'revel-runclient-neoforge'
 """
             buildContent = """plugins {
-    id 'net.neoforged.moddev' version '2.0.78'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
 java {
@@ -634,9 +634,15 @@ dependencies {
 
         def pb = new ProcessBuilder(cmd.collect { it.toString() })
         pb.directory(rootProject.projectDir)
-        pb.inheritIO()
+        pb.redirectErrorStream(true)
 
         def env = pb.environment()
+        if (!env.containsKey('JAVA_HOME') || !env.get('JAVA_HOME')) {
+            def currentJavaHome = System.getProperty('java.home')
+            if (currentJavaHome) {
+                env.put('JAVA_HOME', currentJavaHome)
+            }
+        }
         def gprUser = project.findProperty('gpr.user')?.toString() ?: System.getenv('GITHUB_ACTOR')
         def gprKey = resolveGithubToken()
         if (gprUser) {
@@ -647,9 +653,13 @@ dependencies {
         }
 
         logger.lifecycle("Launching ${branchName} client using ${modsDir}...")
-        int exitCode = pb.start().waitFor()
+        def proc = pb.start()
+        proc.inputStream.eachLine('UTF-8') { line ->
+            logger.lifecycle(line)
+        }
+        int exitCode = proc.waitFor()
         if (exitCode != 0) {
-            logger.warn("Client exited with code ${exitCode}.")
+            throw new GradleException("Client exited with code ${exitCode}.")
         }
     }
 }
