@@ -463,7 +463,7 @@ tasks.register('runclient') {
         def builtAt = new Date(modJar.lastModified()).format('yyyy-MM-dd HH:mm:ss')
         logger.lifecycle("Staged ${existingRevelJar.name} (v${existingRevelVer.raw}) and fresh ${modJar.name} (${modJar.length()} bytes, built ${builtAt}) into ${modsDir}.")
 
-        def escapedRunDir = runDir.absolutePath.replace('\\', '/')
+        def relativeRunDir = '../../../../run'
         if (!(reusingExistingJar && harnessAlreadyExists)) {
             harnessDir.mkdirs()
             def javaVersion = detectJavaVersion(mcVersion, branchProps)
@@ -523,7 +523,7 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = file('${escapedRunDir}')
+            gameDirectory = file('${relativeRunDir}')
         }
     }
 }
@@ -564,7 +564,7 @@ ${fabricApiDep}
 loom {
     runs {
         client {
-            runDir = '${escapedRunDir}'
+            runDir = '${relativeRunDir}'
         }
     }
 }
@@ -599,7 +599,7 @@ minecraft {
     mappings channel: 'official', version: '${mcVersion}'
     runs {
         client {
-            workingDirectory file('${escapedRunDir}')
+            workingDirectory file('${relativeRunDir}')
         }
     }
 }
@@ -632,34 +632,62 @@ dependencies {
                 ? ['cmd', '/c', 'gradlew.bat', '-p', relativeHarnessDir, 'runClient', '-Prevel.runDir=run', "-Prevel.mcVersion=${mcVersion}"]
                 : ['./gradlew', '-p', relativeHarnessDir, 'runClient', '-Prevel.runDir=run', "-Prevel.mcVersion=${mcVersion}"]
 
-        def pb = new ProcessBuilder(cmd.collect { it.toString() })
-        pb.directory(rootProject.projectDir)
-        pb.redirectErrorStream(true)
-
-        def env = pb.environment()
-        if (!env.containsKey('JAVA_HOME') || !env.get('JAVA_HOME')) {
-            def currentJavaHome = System.getProperty('java.home')
-            if (currentJavaHome) {
-                env.put('JAVA_HOME', currentJavaHome)
+        def launchDir = rootProject.projectDir
+        String substDrive = null
+        if (isWindows && !rootProject.projectDir.absolutePath.matches('[\\x20-\\x7E]+')) {
+            for (String letter : ['Y', 'X', 'W', 'V', 'U', 'T', 'S', 'R', 'Q', 'P', 'O', 'N', 'M']) {
+                File candidate = new File("${letter}:\\")
+                if (!candidate.exists()) {
+                    int rc = new ProcessBuilder('subst', "${letter}:", rootProject.projectDir.absolutePath)
+                            .redirectErrorStream(true)
+                            .start()
+                            .waitFor()
+                    if (rc == 0) {
+                        substDrive = "${letter}:"
+                        launchDir = candidate
+                        break
+                    }
+                }
             }
         }
-        def gprUser = project.findProperty('gpr.user')?.toString() ?: System.getenv('GITHUB_ACTOR')
-        def gprKey = resolveGithubToken()
-        if (gprUser) {
-            env.put('GITHUB_ACTOR', gprUser)
-        }
-        if (gprKey) {
-            env.put('GITHUB_TOKEN', gprKey)
-        }
 
-        logger.lifecycle("Launching ${branchName} client using ${modsDir}...")
-        def proc = pb.start()
-        proc.inputStream.eachLine('UTF-8') { line ->
-            logger.lifecycle(line)
-        }
-        int exitCode = proc.waitFor()
-        if (exitCode != 0) {
-            throw new GradleException("Client exited with code ${exitCode}.")
+        try {
+            def pb = new ProcessBuilder(cmd.collect { it.toString() })
+            pb.directory(launchDir)
+            pb.redirectErrorStream(true)
+
+            def env = pb.environment()
+            if (!env.containsKey('JAVA_HOME') || !env.get('JAVA_HOME')) {
+                def currentJavaHome = System.getProperty('java.home')
+                if (currentJavaHome) {
+                    env.put('JAVA_HOME', currentJavaHome)
+                }
+            }
+            def gprUser = project.findProperty('gpr.user')?.toString() ?: System.getenv('GITHUB_ACTOR')
+            def gprKey = resolveGithubToken()
+            if (gprUser) {
+                env.put('GITHUB_ACTOR', gprUser)
+            }
+            if (gprKey) {
+                env.put('GITHUB_TOKEN', gprKey)
+            }
+
+            logger.lifecycle("Launching ${branchName} client using ${modsDir}...")
+            def proc = pb.start()
+            proc.inputStream.eachLine('UTF-8') { line ->
+                logger.lifecycle(line)
+            }
+            int exitCode = proc.waitFor()
+            if (exitCode != 0) {
+                throw new GradleException("Client exited with code ${exitCode}.")
+            }
+        } finally {
+            if (substDrive != null) {
+                new ProcessBuilder('subst', substDrive, '/D')
+                        .redirectErrorStream(true)
+                        .start()
+                        .waitFor()
+            }
         }
     }
 }
