@@ -25,6 +25,9 @@ public class VaultUiMod implements RevelLibMod {
     }
 
     private void onBlockInteract(BlockInteractEvent event) {
+        if (!event.mainHand()) {
+            return;
+        }
         CreateWorldService createWorld = CreateWorldService.INSTANCE;
         if (!createWorld.isItemVault(event.blockId())) {
             return;
@@ -37,9 +40,11 @@ public class VaultUiMod implements RevelLibMod {
         if (isHoldingVault(player, createWorld)) {
             return;
         }
-        if (!event.world().isClientSide()) {
-            event.world().openScreen(VAULT_SCREEN, event.pos());
+        // Do not cancel on the client so NeoForge forwards the right-click packet to the server
+        if (event.world().isClientSide()) {
+            return;
         }
+        event.world().openScreen(VAULT_SCREEN, event.pos());
         event.cancel();
     }
 
