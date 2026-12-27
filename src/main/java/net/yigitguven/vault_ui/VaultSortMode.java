@@ -4,10 +4,10 @@ package net.yigitguven.vault_ui;
  * Sorting modes for the aggregated Vault UI item grid.
  */
 public enum VaultSortMode {
-    COUNT("Most Items"),
-    LAST_EDITED("Last Edited"),
-    NAME("Name (A-Z)"),
-    MOD_ID("Mod ID");
+    COUNT("Count"),
+    LAST_EDITED("Recent"),
+    NAME("A-Z"),
+    MOD_ID("Mod");
 
     private final String label;
 

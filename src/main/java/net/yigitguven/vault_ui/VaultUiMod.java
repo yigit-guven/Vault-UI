@@ -5,21 +5,29 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.RevelLibMod;
 import com.reveltechnologies.revel_lib.api.event.BlockInteractEvent;
 import com.reveltechnologies.revel_lib.api.event.EventBus;
+import com.reveltechnologies.revel_lib.api.network.NetworkService;
 import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import net.yigitguven.create_shared.api.CreateWorldService;
 
 /**
  * Revel Lib entrypoint for Create: Vault UI.
- * Registers configs, the unified vault screen, and vault right-click interaction handling.
+ * Registers configs, sync packets, the unified vault screen, and vault right-click interaction handling.
  */
 public class VaultUiMod implements RevelLibMod {
     public static final String MOD_ID = "vault_ui";
     public static final ResourceId VAULT_SCREEN = ResourceId.of(MOD_ID, "vault_screen");
+    public static final ResourceId VAULT_SYNC_PACKET = ResourceId.of(MOD_ID, "vault_sync");
 
     @Override
     public void onInitialize() {
         VaultConfig.register();
         RegistryService.INSTANCE.registerScreen(VAULT_SCREEN, new VaultScreenHandler());
+
+        NetworkService.INSTANCE.registerPacket(VAULT_SYNC_PACKET, (payload, isClientbound) -> {
+            if (isClientbound) {
+                VaultScreenHandler.receiveSyncSnapshot(payload);
+            }
+        });
 
         EventBus.INSTANCE.subscribe(BlockInteractEvent.class, this::onBlockInteract);
     }
@@ -40,12 +48,12 @@ public class VaultUiMod implements RevelLibMod {
         if (isHoldingVault(player, createWorld)) {
             return;
         }
-        // Revel Lib 1.0.1.0 NeoForgeWorldAccess.openScreen only opens the screen on the client side
         if (event.world().isClientSide()) {
+            // Open on the client (for Revel Lib 1.0.1.0), without cancelling so the server receives the click and syncs inventory
             event.world().openScreen(VAULT_SCREEN, event.pos());
-            event.cancel();
             return;
         }
+        VaultScreenHandler.syncVault(event.world(), event.pos(), player);
         event.cancel();
     }
 
