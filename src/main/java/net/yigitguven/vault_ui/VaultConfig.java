@@ -22,6 +22,8 @@ public final class VaultConfig {
 
     public static final ConfigValue<VaultItemOrder> ITEM_ORDER;
     public static final ConfigValue<Boolean> GROUP_SAME_ITEMS;
+    public static final ConfigValue<VaultUiStyle> UI_STYLE;
+    public static final ConfigValue<VaultLegacyTheme> LEGACY_THEME;
     public static final ConfigSpec CLIENT_SPEC;
 
     public static final ConfigValue<Boolean> PREVENT_ITEM_RETRIEVAL;
@@ -37,6 +39,14 @@ public final class VaultConfig {
         GROUP_SAME_ITEMS = client
                 .comment("Combine identical items into one slot (counts can exceed 64). Disable to show each vault slot separately.")
                 .defineBoolean("groupSameItems", true);
+        client.push("uiStyle");
+        UI_STYLE = client
+                .comment("Choose between Default (Create-styled) UI or Legacy UI.")
+                .defineEnum("uiStyle", VaultUiStyle.DEFAULT);
+        LEGACY_THEME = client
+                .comment("[when:uiStyle=LEGACY] Color theme used when Legacy UI is active (LIGHT or DARK).")
+                .defineEnum("legacyTheme", VaultLegacyTheme.LIGHT);
+        client.pop();
         CLIENT_SPEC = client.build();
 
         ConfigSpec.Builder server = ConfigSpec.builder(ConfigSide.SERVER);

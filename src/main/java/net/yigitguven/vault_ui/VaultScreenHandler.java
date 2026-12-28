@@ -9,6 +9,8 @@ import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.network.NetworkService;
 import com.reveltechnologies.revel_lib.api.ui.ButtonWidget;
 import com.reveltechnologies.revel_lib.api.ui.LabelWidget;
+import com.reveltechnologies.revel_lib.api.ui.PanelWidget;
+import com.reveltechnologies.revel_lib.api.ui.ProgressBarWidget;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
@@ -45,12 +47,17 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final String ACTION_SEARCH = "search";
     private static final String ACTION_JEI_SYNC = "jei_sync";
     private static final String ACTION_TOGGLE_LOCK = "toggle_lock";
+    private static final String ACTION_PREV_PAGE = "prev_page";
+    private static final String ACTION_NEXT_PAGE = "next_page";
 
     private static final String TAG_POS = "pos";
     private static final String TAG_SCROLL_ROW = "scrollRow";
     private static final String TAG_SEARCH = "search";
     private static final String TAG_JEI_SYNC = "jeiSync";
     private static final String TAG_TOTAL_SLOTS = "totalSlots";
+    private static final String TAG_TOTAL_ITEMS = "totalItems";
+    private static final String TAG_CAPACITY = "capacity";
+    private static final String TAG_OCCUPIED = "occupied";
     private static final String TAG_COLOR = "color";
     private static final String TAG_LOCK_ENABLED = "lockEnabled";
     private static final String TAG_LOCKED = "locked";
@@ -260,6 +267,9 @@ public final class VaultScreenHandler implements ScreenHandler {
         DataTag tag = new DataTag();
         tag.putBlockPos(TAG_POS, pos);
         tag.putInt(TAG_TOTAL_SLOTS, vault.getSlotCount());
+        tag.putLong(TAG_TOTAL_ITEMS, vault.getTotalItemCount());
+        tag.putLong(TAG_CAPACITY, vault.getEstimatedCapacity());
+        tag.putInt(TAG_OCCUPIED, vault.getOccupiedSlots());
         vault.getVaultColor().ifPresent(c -> tag.putString(TAG_COLOR, c));
         boolean lockEnabled = VaultConfig.ENABLE_VAULT_LOCKING.get();
         tag.putBoolean(TAG_LOCK_ENABLED, lockEnabled);
@@ -279,7 +289,11 @@ public final class VaultScreenHandler implements ScreenHandler {
         out.putInt(TAG_SCROLL_ROW, state.scrollRow);
         out.putString(TAG_SEARCH, state.search);
         out.putInt(TAG_JEI_SYNC, syncMode);
-        CreateGui.applyStockKeeperBehavior(out, syncMode, 194, 36, 12, 110);
+        if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
+            out.putInt("revel_recipe_viewer_sync", syncMode);
+        } else {
+            CreateGui.applyStockKeeperBehavior(out, syncMode, 194, 36, 12, 110);
+        }
     }
 
     @Override
@@ -289,6 +303,116 @@ public final class VaultScreenHandler implements ScreenHandler {
 
     @Override
     public ScreenSettings buildScreen(WorldAccess world, BlockPos pos, DataTag syncData) {
+        if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
+            return buildLegacyScreen(world, pos, syncData);
+        }
+        return buildDefaultScreen(world, pos, syncData);
+    }
+
+    private ScreenSettings buildLegacyScreen(WorldAccess world, BlockPos pos, DataTag syncData) {
+        SessionState state = session(world, pos);
+        int scrollRow = syncData.getInt(TAG_SCROLL_ROW, state.scrollRow);
+        String search = syncData.getString(TAG_SEARCH, state.search);
+        boolean darkMode = VaultConfig.LEGACY_THEME.get() == VaultLegacyTheme.DARK;
+
+        int totalSlots = resolveTotalSlots(world, pos);
+        int visibleSlots = Math.max(0, Math.min(PAGE_SIZE, totalSlots));
+        int totalRows = (totalSlots + COLUMNS - 1) / COLUMNS;
+        int maxScrollRow = Math.max(0, totalRows - ROWS);
+        scrollRow = Math.max(0, Math.min(scrollRow, maxScrollRow));
+        state.scrollRow = scrollRow;
+
+        int totalPages = Math.max(1, (totalRows + ROWS - 1) / ROWS);
+        int currentPage = Math.max(0, Math.min(scrollRow / ROWS, totalPages - 1));
+
+        boolean allowInsert = !VaultConfig.PREVENT_ITEM_INSERTION.get();
+        boolean allowExtract = !VaultConfig.PREVENT_ITEM_RETRIEVAL.get();
+        VaultTheme theme = VaultTheme.resolve(darkMode, resolveVaultColor(world, pos));
+
+        ScreenSettings.Builder builder = ScreenSettings.builder("")
+                .size(210, 222)
+                .syncIntervalTicks(5)
+                .showPlayerInventory(true);
+
+        // Main frame matching classic 210x222 Legacy VaultScreen
+        builder.addWidget(new PanelWidget("bg", 0, 0, 210, 222, theme.backgroundRgb(), theme.outlineRgb()));
+
+        // Header: Localized vault title, search box, optional lock button
+        ResourceId blockId = world.getBlockId(pos);
+        String titleText = (blockId != null && !blockId.path().isEmpty())
+                ? ("key:block." + blockId.namespace() + "." + blockId.path())
+                : "Item Vault";
+        builder.addWidget(new LabelWidget("title", 8, 6, titleText, theme.titleRgb(), false, darkMode));
+        builder.addWidget(new TextFieldWidget("search", 117, 4, 70, 12, search, "Search", 50, ACTION_SEARCH));
+        if (resolveLockEnabled(world, pos)) {
+            boolean locked = resolveLocked(world, pos);
+            builder.addWidget(new ButtonWidget("lock_btn", 188, 4, 14, 12, locked ? "L" : "U", ACTION_TOGGLE_LOCK, true)
+                    .withTooltip(CreateGui.lockButtonTooltip(locked)));
+        }
+
+        // Vault 9x6 grid background + interactive slots
+        builder.addWidget(new PanelWidget("grid_bg", 7, 17, 162, 108, theme.gridBgRgb(), theme.outlineRgb()));
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLUMNS; col++) {
+                int slotIndex = row * COLUMNS + col;
+                int sx = 7 + col * 18;
+                int sy = 17 + row * 18;
+                builder.addWidget(new PanelWidget("vslot_bg_" + row + "_" + col, sx, sy, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
+                if (slotIndex < visibleSlots) {
+                    builder.addWidget(new SlotWidget(
+                            "vslot_" + row + "_" + col,
+                            slotIndex,
+                            sx + 1, sy + 1,
+                            allowInsert,
+                            allowExtract
+                    ));
+                }
+            }
+        }
+
+        // Player inventory slot frames aligned with RevelContainerMenu (width=210 -> invX = (210-176)/2+8 = 25, invY = 140, hotbarY = 198)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                int sx = 24 + col * 18;
+                int sy = 139 + row * 18;
+                builder.addWidget(new PanelWidget("pslot_" + row + "_" + col, sx, sy, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            int sx = 24 + col * 18;
+            builder.addWidget(new PanelWidget("hslot_" + col, sx, 197, 18, 18, theme.slotBgRgb(), theme.slotBorderRgb()));
+        }
+
+        // Right sidebar: <, >, PAGE box, vertical fullness bar
+        builder.addWidget(new ButtonWidget("prev_btn", 177, 17, 25, 20, "<", ACTION_PREV_PAGE, currentPage > 0));
+        builder.addWidget(new ButtonWidget("next_btn", 177, 42, 25, 20, ">", ACTION_NEXT_PAGE, currentPage + 1 < totalPages));
+
+        builder.addWidget(new PanelWidget("page_box", 177, 67, 25, 40, theme.infoBgRgb(), theme.outlineRgb()));
+        builder.addWidget(new LabelWidget("page_hdr", 189, 75, "PAGE", darkMode ? 0x777777 : 0xFFFFFF, true, false));
+        builder.addWidget(new LabelWidget("page_num", 189, 89, (currentPage + 1) + "/" + totalPages, darkMode ? 0xFF8800 : 0xFFFFFF, true, false));
+
+        long totalItems = resolveTotalItems(world, pos);
+        long capacity = Math.max(1L, resolveCapacity(world, pos));
+        int occupied = resolveOccupiedSlots(world, pos);
+        float itemRatio = (float) totalItems / (float) capacity;
+        float slotRatio = totalSlots > 0 ? (float) occupied / (float) totalSlots : 0.0f;
+        float fullness = Math.max(0.0f, Math.min(1.0f, Math.max(itemRatio, slotRatio)));
+        int barColor = VaultTheme.interpolatedFullnessColor(fullness);
+        String percentStr = fullness >= 1.0f ? "100%"
+                : fullness <= 0.0f ? "0%"
+                : String.format("%.1f%%", Math.max(0.1f, Math.min(99.9f, fullness * 100.0f)));
+        String tooltip = String.format("%s Full — Items: %s / %s | Slots: %d / %d",
+                percentStr,
+                VaultAggregator.formatCount(totalItems),
+                VaultAggregator.formatCount(capacity),
+                occupied,
+                totalSlots);
+        builder.addWidget(ProgressBarWidget.verticalBar("fullness", 177, 115, 25, 100, fullness, barColor, tooltip));
+
+        return builder.build();
+    }
+
+    private ScreenSettings buildDefaultScreen(WorldAccess world, BlockPos pos, DataTag syncData) {
         SessionState state = session(world, pos);
         int scrollRow = syncData.getInt(TAG_SCROLL_ROW, state.scrollRow);
         String search = syncData.getString(TAG_SEARCH, state.search);
@@ -403,6 +527,15 @@ public final class VaultScreenHandler implements ScreenHandler {
             } else {
                 serverJeiSyncMode = (serverJeiSyncMode + 1) % 4;
             }
+        } else if (ACTION_PREV_PAGE.equals(actionId)) {
+            SessionState state = session(world, pos);
+            state.scrollRow = Math.max(0, state.scrollRow - ROWS);
+        } else if (ACTION_NEXT_PAGE.equals(actionId)) {
+            int totalSlots = resolveTotalSlots(world, pos);
+            int totalRows = (totalSlots + COLUMNS - 1) / COLUMNS;
+            int maxScrollRow = Math.max(0, totalRows - ROWS);
+            SessionState state = session(world, pos);
+            state.scrollRow = Math.min(maxScrollRow, state.scrollRow + ROWS);
         } else if (ACTION_TOGGLE_LOCK.equals(actionId)) {
             if (world.isClientSide()) {
                 DataTag snap = CLIENT_SNAPSHOTS.get(pos);
@@ -488,6 +621,39 @@ public final class VaultScreenHandler implements ScreenHandler {
             return snapshot.getInt(TAG_TOTAL_SLOTS, PAGE_SIZE);
         }
         return PAGE_SIZE;
+    }
+
+    private static long resolveTotalItems(WorldAccess world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            Optional<VaultAccess> vaultOpt = CreateWorldService.INSTANCE.getVault(world, pos);
+            if (vaultOpt.isPresent()) {
+                return vaultOpt.get().getTotalItemCount();
+            }
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.get(pos);
+        return snapshot != null ? snapshot.getLong(TAG_TOTAL_ITEMS, 0L) : 0L;
+    }
+
+    private static long resolveCapacity(WorldAccess world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            Optional<VaultAccess> vaultOpt = CreateWorldService.INSTANCE.getVault(world, pos);
+            if (vaultOpt.isPresent()) {
+                return vaultOpt.get().getEstimatedCapacity();
+            }
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.get(pos);
+        return snapshot != null ? snapshot.getLong(TAG_CAPACITY, 1L) : 1L;
+    }
+
+    private static int resolveOccupiedSlots(WorldAccess world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            Optional<VaultAccess> vaultOpt = CreateWorldService.INSTANCE.getVault(world, pos);
+            if (vaultOpt.isPresent()) {
+                return vaultOpt.get().getOccupiedSlots();
+            }
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.get(pos);
+        return snapshot != null ? snapshot.getInt(TAG_OCCUPIED, 0) : 0;
     }
 
     private static boolean matchesSearch(ResourceId id, String filter) {
