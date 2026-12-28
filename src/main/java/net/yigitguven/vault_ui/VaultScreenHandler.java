@@ -112,6 +112,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         String search = "";
         boolean groupedMode = VaultConfig.GROUP_SAME_ITEMS.get();
         VaultItemOrder itemOrder = VaultConfig.ITEM_ORDER.get();
+        boolean useLegacySort = VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY;
         VaultSortMode legacySortMode = VaultConfig.getSavedLegacySortMode();
         final List<ItemKey> groupedOrder = new ArrayList<>();
         final List<Integer> slotOrder = new ArrayList<>();
@@ -133,7 +134,7 @@ public final class VaultScreenHandler implements ScreenHandler {
     }
 
     private static Comparator<ItemKey> groupedComparator(BlockPos pos, SessionState state, Map<ItemKey, Long> totals) {
-        if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
+        if (state.useLegacySort || VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
             return switch (state.legacySortMode) {
                 case COUNT -> Comparator.comparingLong((ItemKey k) -> totals.getOrDefault(k, 0L)).reversed()
                         .thenComparing(k -> VaultAggregator.prettyName(k.itemId()), String.CASE_INSENSITIVE_ORDER);
@@ -152,7 +153,7 @@ public final class VaultScreenHandler implements ScreenHandler {
     }
 
     private static Comparator<Integer> slotComparator(BlockPos pos, VaultAccess vault, SessionState state) {
-        if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
+        if (state.useLegacySort || VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
             return switch (state.legacySortMode) {
                 case COUNT -> Comparator.<Integer>comparingInt(i -> {
                             ItemStackData s = vault.getStack(i);
@@ -223,6 +224,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         state.search = "";
         state.groupedMode = VaultConfig.GROUP_SAME_ITEMS.get();
         state.itemOrder = VaultConfig.ITEM_ORDER.get();
+        state.useLegacySort = VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY;
         state.legacySortMode = world.isClientSide() ? clientLegacySortMode : serverLegacySortMode;
         state.groupedOrder.clear();
         state.slotOrder.clear();
@@ -359,6 +361,33 @@ public final class VaultScreenHandler implements ScreenHandler {
         }
     }
 
+    private static void cacheClientSnapshotFromSync(BlockPos pos, DataTag syncData) {
+        if (pos == null || syncData == null || !syncData.contains(TAG_TOTAL_SLOTS)) {
+            return;
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.computeIfAbsent(pos, p -> new DataTag());
+        snapshot.putBlockPos(TAG_POS, pos);
+        snapshot.putInt(TAG_TOTAL_SLOTS, syncData.getInt(TAG_TOTAL_SLOTS, PAGE_SIZE));
+        if (syncData.contains(TAG_TOTAL_ITEMS)) {
+            snapshot.putLong(TAG_TOTAL_ITEMS, syncData.getLong(TAG_TOTAL_ITEMS, 0L));
+        }
+        if (syncData.contains(TAG_CAPACITY)) {
+            snapshot.putLong(TAG_CAPACITY, syncData.getLong(TAG_CAPACITY, 1L));
+        }
+        if (syncData.contains(TAG_OCCUPIED)) {
+            snapshot.putInt(TAG_OCCUPIED, syncData.getInt(TAG_OCCUPIED, 0));
+        }
+        if (syncData.contains(TAG_COLOR)) {
+            snapshot.putString(TAG_COLOR, syncData.getString(TAG_COLOR));
+        }
+        if (syncData.contains(TAG_LOCK_ENABLED)) {
+            snapshot.putBoolean(TAG_LOCK_ENABLED, syncData.getBoolean(TAG_LOCK_ENABLED, false));
+        }
+        if (syncData.contains(TAG_LOCKED)) {
+            snapshot.putBoolean(TAG_LOCKED, syncData.getBoolean(TAG_LOCKED, false));
+        }
+    }
+
     @Override
     public void writeSyncData(WorldAccess world, BlockPos pos, DataTag out) {
         SessionState state = session(world, pos);
@@ -368,14 +397,35 @@ public final class VaultScreenHandler implements ScreenHandler {
         out.putString(TAG_SEARCH, state.search);
         out.putInt(TAG_JEI_SYNC, syncMode);
         out.putString(TAG_SORT, sortMode.name());
+        if (!world.isClientSide()) {
+            CreateWorldService.INSTANCE.getVault(world, pos).ifPresent(vault -> {
+                out.putBlockPos(TAG_POS, pos);
+                out.putInt(TAG_TOTAL_SLOTS, vault.getSlotCount());
+                out.putLong(TAG_TOTAL_ITEMS, vault.getTotalItemCount());
+                out.putLong(TAG_CAPACITY, vault.getEstimatedCapacity());
+                out.putInt(TAG_OCCUPIED, vault.getOccupiedSlots());
+                vault.getVaultColor().ifPresent(c -> out.putString(TAG_COLOR, c));
+            });
+            boolean lockEnabled = VaultConfig.ENABLE_VAULT_LOCKING.get();
+            out.putBoolean(TAG_LOCK_ENABLED, lockEnabled);
+            out.putBoolean(TAG_LOCKED, lockEnabled && VaultLockManager.isLocked(world, pos));
+        } else if (out.contains(TAG_TOTAL_SLOTS)) {
+            cacheClientSnapshotFromSync(pos, out);
+        }
         if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
             boolean darkMode = VaultConfig.LEGACY_THEME.get() == VaultLegacyTheme.DARK;
             VaultTheme theme = VaultTheme.resolve(darkMode, resolveVaultColor(world, pos));
             out.putInt("revel_recipe_viewer_sync", syncMode);
             out.putInt("revel_player_inv_x", 8);
+            out.putInt("revel_player_inv_y", 140);
+            out.putInt("revel_hotbar_y", 198);
+            out.putInt("revel_inv_label_y", 128);
             out.putInt("revel_inv_label_color", darkMode ? 0xAAAAAA : 0x404040);
             out.putBoolean("revel_panel_bezel", !darkMode);
             out.putString("revel_slot_style", darkMode ? "dark_3d" : "light_3d");
+            out.putBoolean("revel_custom_slot_textures", false);
+            out.putBoolean("revel_single_item_take", false);
+            out.putInt("revel_scrollbar_x", -1);
             out.putBoolean("revel_flat_progress_bar", true);
             out.putInt("revel_progress_bg_rgb", darkMode ? 0x0A0A0A : 0x8B8B8B);
             out.putInt("revel_progress_border_rgb", theme.outlineRgb());
@@ -388,6 +438,10 @@ public final class VaultScreenHandler implements ScreenHandler {
             out.putBoolean("revel_direct_deposit", true);
             out.putString("revel_deposit_matching_action", ACTION_DEPOSIT_MATCHING);
             out.putBoolean("revel_custom_slot_textures", true);
+            out.putString("revel_slot_style", "");
+            out.putBoolean("revel_panel_bezel", false);
+            out.putBoolean("revel_flat_progress_bar", false);
+            out.putBoolean("revel_bulk_slot_clicks", false);
             out.putInt("revel_player_inv_x", 32);
             out.putInt("revel_player_inv_y", 166);
             out.putInt("revel_hotbar_y", 224);
@@ -403,6 +457,9 @@ public final class VaultScreenHandler implements ScreenHandler {
 
     @Override
     public ScreenSettings buildScreen(WorldAccess world, BlockPos pos, DataTag syncData) {
+        if (world.isClientSide() && syncData != null && syncData.contains(TAG_TOTAL_SLOTS)) {
+            cacheClientSnapshotFromSync(pos, syncData);
+        }
         if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
             return buildLegacyScreen(world, pos, syncData);
         }
@@ -451,7 +508,7 @@ public final class VaultScreenHandler implements ScreenHandler {
             builder.addWidget(new ButtonWidget("lock_btn", 101, 4, 14, 12, locked ? "L" : "U", ACTION_TOGGLE_LOCK, true)
                     .withTooltip(CreateGui.lockButtonTooltip(locked)));
         }
-        builder.addWidget(new TextFieldWidget("search", 117, 4, 70, 12, search, "Search", 50, ACTION_SEARCH));
+        builder.addWidget(new TextFieldWidget("search", 117, 3, 70, 13, search, "Search", 50, ACTION_SEARCH));
         builder.addWidget(new ButtonWidget("sort_btn", 188, 4, 14, 12, sortMode.icon(), ACTION_SORT, true)
                 .withTooltip("Sort: " + sortMode.label()));
 
@@ -662,6 +719,7 @@ public final class VaultScreenHandler implements ScreenHandler {
                 next = serverLegacySortMode.next();
                 serverLegacySortMode = next;
             }
+            state.useLegacySort = true;
             state.legacySortMode = next;
             state.scrollRow = 0;
             if (!world.isClientSide()) {
