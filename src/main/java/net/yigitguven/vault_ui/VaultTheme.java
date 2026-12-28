@@ -105,13 +105,13 @@ public record VaultTheme(
     }
 
     /**
-     * Selective Create-style accent tinting preset for the Vault UI frame.
-     * The default preset uses Create's natural curled parchment ribbon, weathered gray-iron
-     * outer frame, and warm dark-brown ribbon title over the Item Vault blue-slate interior;
-     * Vibrant Vaults dye variants tint only the ribbon, outer iron rails/rim, and scrollbar thumb.
+     * Interior blue-slate tinting preset for the Vault UI.
+     * The outer Create frame (curled parchment ribbon, gray-iron rails, bottom rim),
+     * magnifying glass, button glyphs, scrollbar thumb, and player inventory stay natural Create;
+     * Vibrant Vaults dye variants tint only the interior vault plates, search bar, slots, and button bases.
      */
-    public record CreateTint(int ribbonTintRgb, int trimTintRgb, int thumbTintRgb, int titleRgb, boolean titleShadow) {
-        public static final CreateTint DEFAULT = new CreateTint(0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0x592424, false);
+    public record CreateTint(int interiorTintRgb, int lockedTintRgb) {
+        public static final CreateTint DEFAULT = new CreateTint(0x5D6B85, 0x7A5060);
     }
 
     public static CreateTint resolveCreateTint(String vaultColor) {
@@ -123,22 +123,15 @@ public record VaultTheme(
         if (vColor == null) {
             return CreateTint.DEFAULT;
         }
-        return switch (normalized) {
-            case "black" -> new CreateTint(0x4A4E57, 0x3E424A, 0x6A707C, 0xF5EFE6, true);
-            case "white" -> new CreateTint(0xF4F6FA, 0xEAECEF, 0xFFFFFF, 0x3D2B1F, false);
-            default -> {
-                int ribbon = blend(0xFFFFFF, vColor, 0.58f);
-                int trim = blend(0xFFFFFF, vColor, 0.68f);
-                int thumb = blend(0xFFFFFF, vColor, 0.55f);
-                int rr = (ribbon >> 16) & 0xFF;
-                int rg = (ribbon >> 8) & 0xFF;
-                int rb = ribbon & 0xFF;
-                double luminance = 0.299 * rr + 0.587 * rg + 0.114 * rb;
-                boolean lightBar = luminance > 155.0;
-                int titleRgb = lightBar ? 0x3A221A : 0xF8F4EC;
-                yield new CreateTint(ribbon, trim, thumb, titleRgb, !lightBar);
-            }
+        int interior = switch (normalized) {
+            case "black" -> 0x353A44;
+            case "white" -> 0xB8C0CC;
+            case "gray" -> 0x5A6169;
+            case "light_gray" -> 0x8A9199;
+            default -> blend(0x282E38, vColor, 0.72f);
         };
+        int locked = blend(interior, 0xA83848, 0.45f);
+        return new CreateTint(interior, locked);
     }
 
     private static int blend(int baseRgb, int tintRgb, float amount) {

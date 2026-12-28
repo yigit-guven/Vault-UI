@@ -533,80 +533,84 @@ public final class VaultScreenHandler implements ScreenHandler {
                 .syncIntervalTicks(5)
                 .showPlayerInventory(true);
 
-        // 1. Create's curled parchment title ribbon (accent-tinted for Vibrant Vaults)
-        builder.addWidget(TextureWidget.of("bg_header_ribbon", 0, 0, 224, 16, VAULT_UI_TEXTURE, 0, 0)
-                .withTint(tint.ribbonTintRgb()));
+        // 1. Create's curled parchment title ribbon (always natural Create)
+        builder.addWidget(TextureWidget.of("bg_header_ribbon", 0, 0, 224, 16, VAULT_UI_TEXTURE, 0, 0));
 
-        // 2. Toolbar row (y = 16..34): Create weathered gray-iron rails (tinted) + Item Vault blue-slate interior
-        builder.addWidget(TextureWidget.of("bg_toolbar_l", 8, 16, 8, 18, VAULT_UI_TEXTURE, 0, 20)
-                .withTint(tint.trimTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_toolbar_m", 16, 16, 192, 18, VAULT_UI_TEXTURE, 8, 20));
-        builder.addWidget(TextureWidget.of("bg_toolbar_r", 208, 16, 8, 18, VAULT_UI_TEXTURE, 200, 20)
-                .withTint(tint.trimTintRgb()));
+        // 2. Toolbar row (y = 16..34): natural Create gray-iron rails + tinted vault interior
+        builder.addWidget(TextureWidget.of("bg_toolbar_l", 8, 16, 8, 18, VAULT_UI_TEXTURE, 0, 20));
+        builder.addWidget(TextureWidget.of("bg_toolbar_m", 16, 16, 192, 18, VAULT_UI_TEXTURE, 8, 20)
+                .withTint(tint.interiorTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_toolbar_r", 208, 16, 8, 18, VAULT_UI_TEXTURE, 200, 20));
 
-        // 3. 6-row body (y = 34..142, 108px): Create gray-iron rails (tinted) + Item Vault blue-slate interior
+        // 3. 6-row body (y = 34..142, 108px): natural Create gray-iron rails + tinted vault interior
         for (int i = 0; i < 5; i++) {
             int y = 34 + i * 20;
-            builder.addWidget(TextureWidget.of("bg_body_l_" + i, 8, y, 8, 20, VAULT_UI_TEXTURE, 0, 20)
-                    .withTint(tint.trimTintRgb()));
-            builder.addWidget(TextureWidget.of("bg_body_m_" + i, 16, y, 192, 20, VAULT_UI_TEXTURE, 8, 20));
-            builder.addWidget(TextureWidget.of("bg_body_r_" + i, 208, y, 8, 20, VAULT_UI_TEXTURE, 200, 20)
-                    .withTint(tint.trimTintRgb()));
+            builder.addWidget(TextureWidget.of("bg_body_l_" + i, 8, y, 8, 20, VAULT_UI_TEXTURE, 0, 20));
+            builder.addWidget(TextureWidget.of("bg_body_m_" + i, 16, y, 192, 20, VAULT_UI_TEXTURE, 8, 20)
+                    .withTint(tint.interiorTintRgb()));
+            builder.addWidget(TextureWidget.of("bg_body_r_" + i, 208, y, 8, 20, VAULT_UI_TEXTURE, 200, 20));
         }
-        builder.addWidget(TextureWidget.of("bg_body_l_5", 8, 134, 8, 8, VAULT_UI_TEXTURE, 0, 20)
-                .withTint(tint.trimTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_body_m_5", 16, 134, 192, 8, VAULT_UI_TEXTURE, 8, 20));
-        builder.addWidget(TextureWidget.of("bg_body_r_5", 208, 134, 8, 8, VAULT_UI_TEXTURE, 200, 20)
-                .withTint(tint.trimTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_body_l_5", 8, 134, 8, 8, VAULT_UI_TEXTURE, 0, 20));
+        builder.addWidget(TextureWidget.of("bg_body_m_5", 16, 134, 192, 8, VAULT_UI_TEXTURE, 8, 20)
+                .withTint(tint.interiorTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_body_r_5", 208, 134, 8, 8, VAULT_UI_TEXTURE, 200, 20));
 
-        // 4. Create's beveled bottom iron rim (y = 142..148, accent-tinted for Vibrant Vaults)
-        builder.addWidget(TextureWidget.of("bg_footer", 8, 142, 208, 6, VAULT_UI_TEXTURE, 0, 44)
-                .withTint(tint.trimTintRgb()));
+        // 4. Create's beveled bottom iron rim (y = 142..148, always natural Create)
+        builder.addWidget(TextureWidget.of("bg_footer", 8, 142, 208, 6, VAULT_UI_TEXTURE, 0, 44));
 
         // 5. Untouched natural Create arrow-free Player Inventory panel (y = 148..248)
         CreateGui.addArrowFreePlayerInventory(builder, 24, 148);
 
-        // 6. Header title on curled parchment ribbon
+        // 6. Header title on curled parchment ribbon (natural Create dark-brown)
         ResourceId blockId = world.getBlockId(pos);
         String titleText = (blockId != null && !blockId.path().isEmpty())
                 ? ("key:block." + blockId.namespace() + "." + blockId.path())
                 : "Item Vault";
-        builder.addWidget(new LabelWidget("title", 112, 4, titleText, tint.titleRgb(), true, tint.titleShadow()));
+        builder.addWidget(new LabelWidget("title", 112, 4, titleText, 0x592424, true, false));
 
-        // Vault-themed Create JEI/EMI sync icon (all 4 modes) + Create tooltip
+        // Vault-themed Create JEI/EMI sync icon (tinted base + untinted icon overlay)
         int syncU = 160 + Math.floorMod(jeiSyncMode, 4) * 16;
-        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 17, 15, 15, VAULT_UI_TEXTURE, syncU, 176));
+        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 17, 15, 15, VAULT_UI_TEXTURE, syncU, 176)
+                .withTint(tint.interiorTintRgb()));
+        builder.addWidget(TextureWidget.of("jei_sync_icon", 25, 17, 15, 15, VAULT_UI_TEXTURE, syncU, 196));
         builder.addWidget(new ButtonWidget("jei_sync_btn", 25, 17, 15, 15, "", ACTION_JEI_SYNC, true)
                 .withTooltip(CreateGui.jeiSyncTooltip(jeiSyncMode)));
 
-        // Recessed blue-slate search trough with Create magnifying glass
-        builder.addWidget(TextureWidget.of("bg_search_trough", 44, 18, 118, 14, VAULT_UI_TEXTURE, 0, 56));
-        builder.addWidget(new TextFieldWidget("search", 59, 20, 100, 10, search, "Search...", 50, ACTION_SEARCH));
+        // Recessed search trough (tinted) with untinted Create magnifying glass
+        builder.addWidget(TextureWidget.of("bg_search_trough", 44, 18, 118, 14, VAULT_UI_TEXTURE, 0, 56)
+                .withTint(tint.interiorTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_search_lens", 47, 19, 12, 12, VAULT_UI_TEXTURE, 176, 56));
+        builder.addWidget(new TextFieldWidget("search", 60, 20, 99, 10, search, "Search...", 50, ACTION_SEARCH));
 
-        // Vault-themed Create Quick Stack icon button
+        // Vault-themed Create Quick Stack icon button (tinted base + untinted icon overlay)
         if (allowInsert) {
-            builder.addWidget(TextureWidget.of("quick_stack_tex", 166, 17, 15, 15, VAULT_UI_TEXTURE, 128, 176));
+            builder.addWidget(TextureWidget.of("quick_stack_tex", 166, 17, 15, 15, VAULT_UI_TEXTURE, 128, 176)
+                    .withTint(tint.interiorTintRgb()));
+            builder.addWidget(TextureWidget.of("quick_stack_icon", 166, 17, 15, 15, VAULT_UI_TEXTURE, 128, 196));
             builder.addWidget(new ButtonWidget("quick_stack_btn", 166, 17, 15, 15, "", ACTION_DEPOSIT_MATCHING, true)
                     .withTooltip("key:vault_ui.gui.quick_stack\ngray:key:vault_ui.gui.quick_stack.tip"));
         }
 
-        // Vault-themed Create Lock/Unlock padlock button
+        // Vault-themed Create Lock/Unlock padlock button (tinted base + untinted padlock overlay)
         if (resolveLockEnabled(world, pos)) {
             boolean locked = resolveLocked(world, pos);
             int lockU = locked ? 16 : 32;
-            builder.addWidget(TextureWidget.of("lock_tex", 184, 17, 15, 16, VAULT_UI_TEXTURE, lockU, 176));
+            builder.addWidget(TextureWidget.of("lock_tex", 184, 17, 15, 16, VAULT_UI_TEXTURE, lockU, 176)
+                    .withTint(locked ? tint.lockedTintRgb() : tint.interiorTintRgb()));
+            builder.addWidget(TextureWidget.of("lock_icon", 184, 17, 15, 16, VAULT_UI_TEXTURE, lockU, 196));
             builder.addWidget(new ButtonWidget("lock_btn", 184, 17, 15, 16, "", ACTION_TOGGLE_LOCK, true)
                     .withTooltip(CreateGui.lockButtonTooltip(locked)));
         }
 
-        // 7. Centered 9x6 Create-styled Item Vault blue-slate slots
+        // 7. Centered 9x6 Create-styled tinted Item Vault slots
         for (int slotIndex = 0; slotIndex < PAGE_SIZE; slotIndex++) {
             int row = slotIndex / COLUMNS;
             int col = slotIndex % COLUMNS;
             int sx = 31 + col * 18;
             int sy = 34 + row * 18;
             if (slotIndex < visibleSlots) {
-                builder.addWidget(TextureWidget.of("vslot_bg_" + row + "_" + col, sx, sy, 18, 18, VAULT_UI_TEXTURE, 124, 56));
+                builder.addWidget(TextureWidget.of("vslot_bg_" + row + "_" + col, sx, sy, 18, 18, VAULT_UI_TEXTURE, 124, 56)
+                        .withTint(tint.interiorTintRgb()));
                 builder.addWidget(new SlotWidget(
                         "vslot_" + row + "_" + col,
                         slotIndex,
@@ -615,14 +619,15 @@ public final class VaultScreenHandler implements ScreenHandler {
                         allowExtract
                 ));
             } else {
-                builder.addWidget(TextureWidget.of("vslot_filler_" + row + "_" + col, sx, sy, 18, 18, VAULT_UI_TEXTURE, 146, 56));
+                builder.addWidget(TextureWidget.of("vslot_filler_" + row + "_" + col, sx, sy, 18, 18, VAULT_UI_TEXTURE, 146, 56)
+                        .withTint(tint.interiorTintRgb()));
             }
         }
 
-        // 8. Create's native scrollbar thumb (only shown when vault exceeds visible slots)
+        // 8. Create's native scrollbar thumb (untinted, only shown when vault exceeds visible slots)
         if (maxScrollRow > 0) {
             int thumbY = 35 + Math.round((86.0f * scrollRow) / maxScrollRow);
-            CreateGui.addScrollbarThumb(builder, 197, thumbY, tint.thumbTintRgb());
+            CreateGui.addScrollbarThumb(builder, 197, thumbY, 0xFFFFFF);
         }
 
         return builder.build();

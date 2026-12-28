@@ -17,7 +17,7 @@
 - Client config in the Mods menu: sort order (`Number` or `Alphabetic`), `groupSameItems` (combines identical items into single `> 64` slots by default), and **UI Style** submenu (`Default` Create Item Vault UI or `Legacy` UI with `Light` / `Dark` theme).
 - Server config options: `preventItemRetrieval`, `preventItemInsertion`, and optional Vault Locking (`enableVaultLocking`, off by default — adds Create's lock button to prevent other players from opening locked vaults).
 - Sorts by item count when opened and keeps slots in place while open (search still updates live).
-- Supports **Create: Vibrant Vaults**: uses each vault's block name and tints the steel frame and scrollbar thumb.
+- Supports **Create: Vibrant Vaults**: uses each vault's block name and tints the vault interior plates, slots, and toolbar button bases while keeping the outer Create frame and player inventory natural.
 - Skips opening the UI when holding funnels, chutes, packagers, wrenches, pipes, hoppers, or another vault.
 
 ## Requires

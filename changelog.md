@@ -7,7 +7,7 @@
 - **Grouped Slot Safety**: Added defense-in-depth so oversized (`> 64`) grouped slots are never accidentally wiped during slot replacement.
 
 ### Changed
-- **Create Item Vault Palette Redesign**: Kept Create's authentic `stock_keeper.png` layout (curled parchment ribbon, weathered gray-iron outer frame and beveled bottom rim, magnifying glass, Lock/Unlock padlock, scrollbar thumb, bitmap count font) and untouched `player_inventory.png`, re-theming only the cardboard-brown wood interior, recessed search bar, slots, JEI/EMI sync icons, and Quick Stack icon to Create's Item Vault blue-slate palette. Vibrant Vaults dye variants selectively tint the ribbon, outer iron rails/rim, and scrollbar thumb.
+- **Create Item Vault Palette Redesign**: Kept Create's authentic `stock_keeper.png` layout (curled parchment ribbon, weathered gray-iron outer frame and beveled bottom rim, magnifying glass, scrollbar thumb, bitmap count font) and untouched `player_inventory.png`, re-theming the interior, recessed search bar, slots, JEI/EMI sync icons, Quick Stack icon, and Lock/Unlock button to Create's Item Vault blue-slate palette. Vibrant Vaults dye variants tint only the interior vault plates, search bar, slots, and button bases while keeping the outer Create frame and player inventory natural.
 
 ### Added
 - **Quick Stack Matching Button**: Added a Quick Stack toolbar button (hidden when `preventItemInsertion` is enabled) that deposits matching items from your main inventory into the vault while leaving your hotbar untouched.
