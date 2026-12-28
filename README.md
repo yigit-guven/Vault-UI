@@ -6,7 +6,7 @@
 
 ## What it does
 
-- Styled to match Create's Item Vault: industrial dark slate-steel casing, riveted bulkheads, warm brass hardware, dark-steel slots, compact arrow-free player inventory, and Create's bitmap count font.
+- Keeps Create's authentic Stock Keeper style (curled parchment ribbon, gray-iron frame, untouched player inventory, Lock button, scrollbar, and bitmap count font), re-themed to Create's Item Vault blue-slate palette.
 - Shows real, scrollable slots based on the vault's size (mouse wheel or scrollbar).
 - **Empty cursor:** **Left-click** takes `1` item, **Right-click** takes half a stack, **Middle-click** grabs a stack.
 - **Holding an item:** **Left-click** any vault slot to deposit the whole stack, **Right-click** to deposit `1` (even when all visible slots are full).
