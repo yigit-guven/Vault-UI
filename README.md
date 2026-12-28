@@ -8,7 +8,9 @@
 
 - Uses Create's own Stock Keeper, player inventory, and count font textures.
 - Shows real, scrollable slots based on the vault's size (mouse wheel or scrollbar).
-- **Left-click** takes 1 item. **Shift+click** moves a stack. **Shift+drag** moves across multiple slots.
+- **Left-click** takes 1 item. **Right-click** takes half a stack. **Middle-click** grabs a stack. **Shift+click** moves a stack to inventory. **Shift+double-click** takes/deposits all. **Shift+drag** moves across slots.
+- Client config in the Mods menu: sort order (`Number` or `Alphabetic`) and `groupSameItems` (combines identical items into single `> 64` slots by default).
+- Server config options: `preventItemRetrieval`, `preventItemInsertion`, and optional Vault Locking (`enableVaultLocking`, off by default — adds Create's lock button to prevent other players from opening locked vaults).
 - Search bar with Recipe Viewer sync button (mode is saved per player).
 - Sorts by item count when opened and keeps slots in place while open (search still updates live).
 - Supports **Create: Vibrant Vaults**: uses each vault's block name and colors the frame trim and ribbon.

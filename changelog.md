@@ -5,9 +5,11 @@
   - `itemOrder`: `NUMBER` (default, highest count first) or `ALPHABETIC` (A–Z).
   - `groupSameItems`: `true` by default — combines identical items into a single slot with counts above 64. Disable to show each vault slot separately.
 - **Optional Vault Locking**: Added server config `enableVaultLocking` (default `false`). When enabled, shows Create's Stock Keeper lock/unlock button so players can lock vaults (across the entire multiblock) and block other players from opening them with Create's localized hotbar message.
+- **Inventory QoL Controls**: Added Middle-click to take a full stack to the cursor, Shift+click instant stack transfer to the player inventory, Shift+double-click to take or deposit all matching items, and Ctrl+Q capping drops at one stack.
 
 ### Fixed
 - **Recipe Viewer Search Sync**: Fixed JEI/EMI search synchronization across all 4 sync modes by upgrading to Revel Lib `1.0.1.2`.
+- **Item Loss on `> 64` Stacking**: Fixed identical items disappearing when stacking past 64 in combined vault slots via live-stack writeback and chunked vault insertion.
 
 ### Changed
 - **Dev Client**: Added optional JEI (+ `mezz_config`) auto-staging to `create-shared-runclient.gradle` for testing recipe viewer sync.
