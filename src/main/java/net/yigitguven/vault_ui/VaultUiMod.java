@@ -53,7 +53,7 @@ public class VaultUiMod implements RevelLibMod {
             return;
         }
         if (!VaultLockManager.canAccess(event.world(), event.pos(), player)) {
-            player.sendActionBar("key:create.gui.stock_keeper.network_locked");
+            player.sendActionBar("red:key:create.gui.stock_keeper.network_locked");
             event.cancel();
             return;
         }

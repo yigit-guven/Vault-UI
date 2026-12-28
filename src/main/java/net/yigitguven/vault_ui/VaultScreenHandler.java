@@ -277,9 +277,30 @@ public final class VaultScreenHandler implements ScreenHandler {
     @Override
     public void writeSyncData(WorldAccess world, BlockPos pos, DataTag out) {
         SessionState state = session(world, pos);
+        int syncMode = world.isClientSide() ? clientJeiSyncMode : serverJeiSyncMode;
         out.putInt(TAG_SCROLL_ROW, state.scrollRow);
         out.putString(TAG_SEARCH, state.search);
-        out.putInt(TAG_JEI_SYNC, world.isClientSide() ? clientJeiSyncMode : serverJeiSyncMode);
+        out.putInt(TAG_JEI_SYNC, syncMode);
+        // Generic Revel Lib opt-in container UI flags
+        out.putInt("revel_recipe_viewer_sync", syncMode);
+        out.putBoolean("revel_single_item_take", true);
+        out.putBoolean("revel_slot_bounce", true);
+        out.putInt("revel_scrollbar_x", 194);
+        out.putInt("revel_scrollbar_y", 36);
+        out.putInt("revel_scrollbar_w", 12);
+        out.putInt("revel_scrollbar_h", 110);
+        out.putString("revel_scrollbar_action", "scrollbar");
+        out.putString("revel_count_font_texture", "create:textures/gui/stock_keeper.png");
+        out.putInt("revel_count_font_u", 48);
+        out.putInt("revel_count_font_v", 177);
+        out.putInt("revel_count_font_step", 6);
+        out.putInt("revel_count_font_h", 7);
+        out.putInt("revel_count_font_tex_w", 256);
+        out.putInt("revel_count_font_tex_h", 256);
+        out.putInt("revel_count_font_dot_u", 108);
+        out.putInt("revel_count_font_k_u", 112);
+        out.putInt("revel_count_font_m_u", 118);
+        out.putInt("revel_count_font_b_u", 126);
     }
 
     @Override
@@ -291,16 +312,16 @@ public final class VaultScreenHandler implements ScreenHandler {
         return switch (Math.floorMod(mode, 4)) {
             case 0 -> "key:create.gui.stock_keeper.jei_sync.sync_both\n"
                     + "key:create.gui.stock_keeper.jei_sync.sync_both.description\n"
-                    + "key:create.gui.stock_keeper.click_to_cycle";
+                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
             case 1 -> "key:create.gui.stock_keeper.jei_sync.sync_from_jei\n"
                     + "key:create.gui.stock_keeper.jei_sync.sync_from_jei.description\n"
-                    + "key:create.gui.stock_keeper.click_to_cycle";
+                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
             case 2 -> "key:create.gui.stock_keeper.jei_sync.sync_from_stock_keeper\n"
                     + "key:create.gui.stock_keeper.jei_sync.sync_from_stock_keeper.description\n"
-                    + "key:create.gui.stock_keeper.click_to_cycle";
+                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
             default -> "key:create.gui.stock_keeper.jei_sync.none\n"
                     + "key:create.gui.stock_keeper.jei_sync.none.description\n"
-                    + "key:create.gui.stock_keeper.click_to_cycle";
+                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
         };
     }
 
