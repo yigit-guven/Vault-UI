@@ -18,7 +18,9 @@ import java.util.Properties;
 public final class VaultConfig {
     private static final Path CLIENT_STATE_FILE = Path.of("config", "vault_ui-state.properties");
     private static final String KEY_JEI_SYNC_MODE = "jeiSyncMode";
+    private static final String KEY_LEGACY_SORT_MODE = "legacySortMode";
     private static volatile int savedJeiSyncMode = 0;
+    private static volatile VaultSortMode savedLegacySortMode = VaultSortMode.COUNT;
 
     public static final ConfigValue<VaultItemOrder> ITEM_ORDER;
     public static final ConfigValue<Boolean> GROUP_SAME_ITEMS;
@@ -76,6 +78,10 @@ public final class VaultConfig {
         return Math.floorMod(savedJeiSyncMode, 4);
     }
 
+    public static VaultSortMode getSavedLegacySortMode() {
+        return savedLegacySortMode != null ? savedLegacySortMode : VaultSortMode.COUNT;
+    }
+
     public static void loadSavedJeiSyncMode() {
         if (!Files.exists(CLIENT_STATE_FILE)) {
             return;
@@ -86,6 +92,33 @@ public final class VaultConfig {
             String raw = props.getProperty(KEY_JEI_SYNC_MODE);
             if (raw != null) {
                 savedJeiSyncMode = Math.floorMod(Integer.parseInt(raw.trim()), 4);
+            }
+            String rawSort = props.getProperty(KEY_LEGACY_SORT_MODE);
+            if (rawSort != null) {
+                try {
+                    savedLegacySortMode = VaultSortMode.valueOf(rawSort.trim());
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void saveLegacySortMode(VaultSortMode mode) {
+        VaultSortMode target = mode != null ? mode : VaultSortMode.COUNT;
+        savedLegacySortMode = target;
+        Properties props = new Properties();
+        try {
+            if (Files.exists(CLIENT_STATE_FILE)) {
+                try (InputStream in = Files.newInputStream(CLIENT_STATE_FILE)) {
+                    props.load(in);
+                }
+            } else if (CLIENT_STATE_FILE.getParent() != null) {
+                Files.createDirectories(CLIENT_STATE_FILE.getParent());
+            }
+            props.setProperty(KEY_LEGACY_SORT_MODE, target.name());
+            try (OutputStream out = Files.newOutputStream(CLIENT_STATE_FILE)) {
+                props.store(out, "Create: Vault UI saved client state");
             }
         } catch (Exception ignored) {
         }

@@ -4,7 +4,7 @@
 - **New Mods-Menu Config**: Replaced the old config with a clean config screen clickable from the Mods menu (via Revel Lib's `RevelConfigScreen`), featuring:
   - `itemOrder`: `NUMBER` (default, highest count first) or `ALPHABETIC` (A–Z).
   - `groupSameItems`: `true` by default — combines identical items into a single slot with counts above 64. Disable to show each vault slot separately.
-  - **UI Style Submenu**: Choose between `Default` (Create-styled) UI or `Legacy` UI (the classic `210×222` paged layout with fullness bar). When `Legacy` is selected, a `Legacy Theme` (`Light` / `Dark`) option appears.
+  - **UI Style Submenu**: Choose between `Default` (Create-styled) UI or `Legacy` UI (exact classic `210×222` layout with 2px vanilla bezel, 3D recessed slots, `#`/`E`/`A`/`M` sort button, scaled `PAGE` box, flat bordered fullness bar with rich breakdown tooltip, compact scaled `k`/`M` counts, and original click controls: left-click takes a stack, right-click takes `1`). When `Legacy` is selected, a `Legacy Theme` (`Light` / `Dark`) option appears.
 - **Optional Vault Locking**: Added server config `enableVaultLocking` (default `false`). When enabled, shows Create's Stock Keeper lock/unlock button so players can lock vaults (across the entire multiblock) and block other players from opening them with Create's localized hotbar message.
 - **Inventory QoL Controls**: Added Middle-click to take a full stack to the cursor, Shift+click instant stack transfer to the player inventory, Shift+double-click to take or deposit all matching items, and Ctrl+Q capping drops at one stack.
 
