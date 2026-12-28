@@ -1,5 +1,10 @@
 ## [2.0.2] - 2026-12-27
 
+### Added
+- **New Mods-Menu Config**: Replaced the old config with a clean config screen clickable from the Mods menu (via Revel Lib's `RevelConfigScreen`), featuring:
+  - `itemOrder`: `NUMBER` (default, highest count first) or `ALPHABETIC` (A–Z).
+  - `groupSameItems`: `true` by default — combines identical items into a single slot with counts above 64. Disable to show each vault slot separately.
+
 ### Fixed
 - **Recipe Viewer Search Sync**: Fixed JEI/EMI search synchronization across all 4 sync modes by upgrading to Revel Lib `1.0.1.2`.
 

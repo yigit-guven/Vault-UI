@@ -56,7 +56,7 @@ public record VaultTheme(
 
     public static VaultTheme resolve(boolean darkMode, String vaultColor) {
         VaultTheme base = darkMode ? DARK : LIGHT;
-        if (vaultColor == null || vaultColor.isBlank() || !VaultConfig.VIBRANT_COLORS.get()) {
+        if (vaultColor == null || vaultColor.isBlank()) {
             return base;
         }
         String normalized = vaultColor.toLowerCase(Locale.ROOT);
@@ -114,7 +114,7 @@ public record VaultTheme(
     }
 
     public static CreateTint resolveCreateTint(String vaultColor) {
-        if (vaultColor == null || vaultColor.isBlank() || !VaultConfig.VIBRANT_COLORS.get()) {
+        if (vaultColor == null || vaultColor.isBlank()) {
             return CreateTint.DEFAULT;
         }
         String normalized = vaultColor.toLowerCase(Locale.ROOT);

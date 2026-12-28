@@ -12,17 +12,16 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 /**
- * Cross-loader configuration for Create: Vault UI backed by Revel Lib's {@link ConfigSpec}.
+ * Configuration for Create: Vault UI backed by Revel Lib's {@link ConfigSpec}.
+ * Automatically exposed in the Mods menu config screen on supported loaders.
  */
 public final class VaultConfig {
-    private static final Path CLIENT_PREFS_FILE = Path.of("config", "vault_ui-client.properties");
+    private static final Path CLIENT_STATE_FILE = Path.of("config", "vault_ui-state.properties");
     private static final String KEY_JEI_SYNC_MODE = "jeiSyncMode";
+    private static volatile int savedJeiSyncMode = 0;
 
-    public static final ConfigValue<Boolean> DARK_MODE;
-    public static final ConfigValue<VaultSortMode> SORT_MODE;
-    public static final ConfigValue<Boolean> VIBRANT_COLORS;
-    public static final ConfigValue<Boolean> JEI_SYNC;
-    public static final ConfigValue<Integer> JEI_SYNC_MODE;
+    public static final ConfigValue<VaultItemOrder> ITEM_ORDER;
+    public static final ConfigValue<Boolean> GROUP_SAME_ITEMS;
     public static final ConfigSpec CLIENT_SPEC;
 
     public static final ConfigValue<Boolean> PREVENT_ITEM_RETRIEVAL;
@@ -31,21 +30,12 @@ public final class VaultConfig {
 
     static {
         ConfigSpec.Builder client = ConfigSpec.builder(ConfigSide.CLIENT);
-        DARK_MODE = client
-                .comment("Whether to use the dark theme for the Vault UI. If false, uses a vanilla-like light theme.")
-                .defineBoolean("darkMode", false);
-        SORT_MODE = client
-                .comment("Default sorting mode for the Vault UI (COUNT, LAST_EDITED, NAME, or MOD_ID).")
-                .defineEnum("sortMode", VaultSortMode.COUNT);
-        VIBRANT_COLORS = client
-                .comment("Whether to tint the Vault UI to match Create: Vibrant Vaults block colors.")
-                .defineBoolean("vibrantColors", true);
-        JEI_SYNC = client
-                .comment("Whether to sync the Vault UI search bar with JEI/EMI when supported by the platform.")
-                .defineBoolean("jeiSync", true);
-        JEI_SYNC_MODE = client
-                .comment("Recipe viewer search sync mode (0=both, 1=from JEI, 2=from vault, 3=none).")
-                .defineInt("jeiSyncMode", 0, 0, 3);
+        ITEM_ORDER = client
+                .comment("Order of items when opening the Vault UI (NUMBER = highest count first, ALPHABETIC = A-Z).")
+                .defineEnum("itemOrder", VaultItemOrder.NUMBER);
+        GROUP_SAME_ITEMS = client
+                .comment("Combine identical items into one slot (counts can exceed 64). Disable to show each vault slot separately.")
+                .defineBoolean("groupSameItems", true);
         CLIENT_SPEC = client.build();
 
         ConfigSpec.Builder server = ConfigSpec.builder(ConfigSide.SERVER);
@@ -69,20 +59,19 @@ public final class VaultConfig {
     }
 
     public static int getSavedJeiSyncMode() {
-        return Math.floorMod(JEI_SYNC_MODE.get(), 4);
+        return Math.floorMod(savedJeiSyncMode, 4);
     }
 
     public static void loadSavedJeiSyncMode() {
-        if (!Files.exists(CLIENT_PREFS_FILE)) {
+        if (!Files.exists(CLIENT_STATE_FILE)) {
             return;
         }
         Properties props = new Properties();
-        try (InputStream in = Files.newInputStream(CLIENT_PREFS_FILE)) {
+        try (InputStream in = Files.newInputStream(CLIENT_STATE_FILE)) {
             props.load(in);
             String raw = props.getProperty(KEY_JEI_SYNC_MODE);
             if (raw != null) {
-                int parsed = Math.floorMod(Integer.parseInt(raw.trim()), 4);
-                JEI_SYNC_MODE.set(parsed);
+                savedJeiSyncMode = Math.floorMod(Integer.parseInt(raw.trim()), 4);
             }
         } catch (Exception ignored) {
         }
@@ -90,19 +79,19 @@ public final class VaultConfig {
 
     public static void saveJeiSyncMode(int mode) {
         int clamped = Math.floorMod(mode, 4);
-        JEI_SYNC_MODE.set(clamped);
+        savedJeiSyncMode = clamped;
         Properties props = new Properties();
         try {
-            if (Files.exists(CLIENT_PREFS_FILE)) {
-                try (InputStream in = Files.newInputStream(CLIENT_PREFS_FILE)) {
+            if (Files.exists(CLIENT_STATE_FILE)) {
+                try (InputStream in = Files.newInputStream(CLIENT_STATE_FILE)) {
                     props.load(in);
                 }
-            } else if (CLIENT_PREFS_FILE.getParent() != null) {
-                Files.createDirectories(CLIENT_PREFS_FILE.getParent());
+            } else if (CLIENT_STATE_FILE.getParent() != null) {
+                Files.createDirectories(CLIENT_STATE_FILE.getParent());
             }
             props.setProperty(KEY_JEI_SYNC_MODE, Integer.toString(clamped));
-            try (OutputStream out = Files.newOutputStream(CLIENT_PREFS_FILE)) {
-                props.store(out, "Create: Vault UI client preferences");
+            try (OutputStream out = Files.newOutputStream(CLIENT_STATE_FILE)) {
+                props.store(out, "Create: Vault UI saved client state");
             }
         } catch (Exception ignored) {
         }
