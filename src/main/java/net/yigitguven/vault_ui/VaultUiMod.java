@@ -8,6 +8,7 @@ import com.reveltechnologies.revel_lib.api.event.EventBus;
 import com.reveltechnologies.revel_lib.api.network.NetworkService;
 import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import net.yigitguven.create_shared.api.CreateWorldService;
+import net.yigitguven.create_shared.api.ui.CreateGui;
 
 /**
  * Revel Lib entrypoint for Create: Vault UI.
@@ -53,7 +54,7 @@ public class VaultUiMod implements RevelLibMod {
             return;
         }
         if (!VaultLockManager.canAccess(event.world(), event.pos(), player)) {
-            player.sendActionBar("red:key:create.gui.stock_keeper.network_locked");
+            player.sendActionBar(CreateGui.LOCKED_ACTION_BAR);
             event.cancel();
             return;
         }

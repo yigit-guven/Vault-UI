@@ -18,6 +18,7 @@ import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 import net.yigitguven.create_shared.api.CreateWorldService;
 import net.yigitguven.create_shared.api.storage.VaultAccess;
+import net.yigitguven.create_shared.api.ui.CreateGui;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,9 +41,6 @@ public final class VaultScreenHandler implements ScreenHandler {
     public static final int COLUMNS = 9;
     public static final int ROWS = 6;
     public static final int PAGE_SIZE = COLUMNS * ROWS;
-
-    private static final ResourceId TEX_STOCK_KEEPER = ResourceId.of("create", "textures/gui/stock_keeper.png");
-    private static final ResourceId TEX_PLAYER_INV = ResourceId.of("create", "textures/gui/player_inventory.png");
 
     private static final String ACTION_SEARCH = "search";
     private static final String ACTION_JEI_SYNC = "jei_sync";
@@ -281,48 +279,12 @@ public final class VaultScreenHandler implements ScreenHandler {
         out.putInt(TAG_SCROLL_ROW, state.scrollRow);
         out.putString(TAG_SEARCH, state.search);
         out.putInt(TAG_JEI_SYNC, syncMode);
-        // Generic Revel Lib opt-in container UI flags
-        out.putInt("revel_recipe_viewer_sync", syncMode);
-        out.putBoolean("revel_single_item_take", true);
-        out.putBoolean("revel_slot_bounce", true);
-        out.putInt("revel_scrollbar_x", 194);
-        out.putInt("revel_scrollbar_y", 36);
-        out.putInt("revel_scrollbar_w", 12);
-        out.putInt("revel_scrollbar_h", 110);
-        out.putString("revel_scrollbar_action", "scrollbar");
-        out.putString("revel_count_font_texture", "create:textures/gui/stock_keeper.png");
-        out.putInt("revel_count_font_u", 48);
-        out.putInt("revel_count_font_v", 177);
-        out.putInt("revel_count_font_step", 6);
-        out.putInt("revel_count_font_h", 7);
-        out.putInt("revel_count_font_tex_w", 256);
-        out.putInt("revel_count_font_tex_h", 256);
-        out.putInt("revel_count_font_dot_u", 108);
-        out.putInt("revel_count_font_k_u", 112);
-        out.putInt("revel_count_font_m_u", 118);
-        out.putInt("revel_count_font_b_u", 126);
+        CreateGui.applyStockKeeperBehavior(out, syncMode, 194, 36, 12, 110);
     }
 
     @Override
     public ItemInventory getInventory(WorldAccess world, BlockPos pos) {
         return new VaultScrollInventory(world, pos);
-    }
-
-    private static String jeiSyncTooltip(int mode) {
-        return switch (Math.floorMod(mode, 4)) {
-            case 0 -> "key:create.gui.stock_keeper.jei_sync.sync_both\n"
-                    + "key:create.gui.stock_keeper.jei_sync.sync_both.description\n"
-                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
-            case 1 -> "key:create.gui.stock_keeper.jei_sync.sync_from_jei\n"
-                    + "key:create.gui.stock_keeper.jei_sync.sync_from_jei.description\n"
-                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
-            case 2 -> "key:create.gui.stock_keeper.jei_sync.sync_from_stock_keeper\n"
-                    + "key:create.gui.stock_keeper.jei_sync.sync_from_stock_keeper.description\n"
-                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
-            default -> "key:create.gui.stock_keeper.jei_sync.none\n"
-                    + "key:create.gui.stock_keeper.jei_sync.none.description\n"
-                    + "dark_gray:key:create.gui.stock_keeper.click_to_cycle";
-        };
     }
 
     @Override
@@ -349,41 +311,37 @@ public final class VaultScreenHandler implements ScreenHandler {
                 .showPlayerInventory(true);
 
         // 1. Top title ribbon (accent-tinted for Vibrant Vaults)
-        builder.addWidget(TextureWidget.of("bg_header_ribbon", 0, 0, 224, 16, TEX_STOCK_KEEPER, 16, 0)
+        builder.addWidget(TextureWidget.of("bg_header_ribbon", 0, 0, 224, 16, CreateGui.STOCK_KEEPER_TEXTURE, 16, 0)
                 .withTint(tint.ribbonTintRgb()));
 
         // Search row: tinted outer casing rails + natural dark-oak search bar interior
-        builder.addWidget(TextureWidget.of("bg_search_l", 8, 16, 8, 20, TEX_STOCK_KEEPER, 24, 16)
+        builder.addWidget(TextureWidget.of("bg_search_l", 8, 16, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 24, 16)
                 .withTint(tint.trimTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_search_mid", 16, 16, 192, 20, TEX_STOCK_KEEPER, 32, 16));
-        builder.addWidget(TextureWidget.of("bg_search_r", 208, 16, 8, 20, TEX_STOCK_KEEPER, 224, 16)
+        builder.addWidget(TextureWidget.of("bg_search_mid", 16, 16, 192, 20, CreateGui.STOCK_KEEPER_TEXTURE, 32, 16));
+        builder.addWidget(TextureWidget.of("bg_search_r", 208, 16, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 224, 16)
                 .withTint(tint.trimTintRgb()));
 
         // 2. Repeatable body (y = 36..144, 108px = 6 rows): tinted outer casing rails + natural oak interior
         for (int i = 0; i < 5; i++) {
             int y = 36 + i * 20;
-            builder.addWidget(TextureWidget.of("bg_body_l_" + i, 8, y, 8, 20, TEX_STOCK_KEEPER, 24, 48)
+            builder.addWidget(TextureWidget.of("bg_body_l_" + i, 8, y, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 24, 48)
                     .withTint(tint.trimTintRgb()));
-            builder.addWidget(TextureWidget.of("bg_body_m_" + i, 16, y, 192, 20, TEX_STOCK_KEEPER, 32, 48));
-            builder.addWidget(TextureWidget.of("bg_body_r_" + i, 208, y, 8, 20, TEX_STOCK_KEEPER, 224, 48)
+            builder.addWidget(TextureWidget.of("bg_body_m_" + i, 16, y, 192, 20, CreateGui.STOCK_KEEPER_TEXTURE, 32, 48));
+            builder.addWidget(TextureWidget.of("bg_body_r_" + i, 208, y, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 224, 48)
                     .withTint(tint.trimTintRgb()));
         }
-        builder.addWidget(TextureWidget.of("bg_body_l_5", 8, 136, 8, 8, TEX_STOCK_KEEPER, 24, 48)
+        builder.addWidget(TextureWidget.of("bg_body_l_5", 8, 136, 8, 8, CreateGui.STOCK_KEEPER_TEXTURE, 24, 48)
                 .withTint(tint.trimTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_body_m_5", 16, 136, 192, 8, TEX_STOCK_KEEPER, 32, 48));
-        builder.addWidget(TextureWidget.of("bg_body_r_5", 208, 136, 8, 8, TEX_STOCK_KEEPER, 224, 48)
+        builder.addWidget(TextureWidget.of("bg_body_m_5", 16, 136, 192, 8, CreateGui.STOCK_KEEPER_TEXTURE, 32, 48));
+        builder.addWidget(TextureWidget.of("bg_body_r_5", 208, 136, 8, 8, CreateGui.STOCK_KEEPER_TEXTURE, 224, 48)
                 .withTint(tint.trimTintRgb()));
 
         // 3. Beveled bottom rim (y = 144..160, accent-tinted for Vibrant Vaults)
-        builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, TEX_STOCK_KEEPER, 24, 144)
+        builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, CreateGui.STOCK_KEEPER_TEXTURE, 24, 144)
                 .withTint(tint.trimTintRgb()));
 
         // 4. Arrow-free Create Player Inventory panel centered at x = 24 (y = 162..262, untouched natural silver)
-        builder.addWidget(TextureWidget.of("bg_player_inv_top", 24, 162, 176, 97, TEX_PLAYER_INV, 0, 0));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bl", 24, 259, 4, 3, TEX_PLAYER_INV, 0, 97));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bm1", 28, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
-        builder.addWidget(TextureWidget.of("bg_player_inv_bm2", 112, 259, 84, 3, TEX_PLAYER_INV, 80, 97));
-        builder.addWidget(TextureWidget.of("bg_player_inv_br", 196, 259, 4, 3, TEX_PLAYER_INV, 172, 97));
+        CreateGui.addArrowFreePlayerInventory(builder, 24, 162);
 
         // 5. Header title (vault block's localized display name) on painted ribbon, natural Create JEI sync icon button + tooltip, borderless search bar
         ResourceId blockId = world.getBlockId(pos);
@@ -392,27 +350,14 @@ public final class VaultScreenHandler implements ScreenHandler {
                 : "Item Vault";
         builder.addWidget(new LabelWidget("title", 112, 4, titleText, tint.titleRgb(), true, false));
 
-        int syncU = 160 + (Math.floorMod(jeiSyncMode, 4)) * 16;
-        builder.addWidget(TextureWidget.of("jei_sync_tex", 25, 18, 15, 15, TEX_STOCK_KEEPER, syncU, 176));
-        builder.addWidget(new ButtonWidget("jei_sync_btn", 25, 18, 15, 15, "", ACTION_JEI_SYNC, true)
-                .withTooltip(jeiSyncTooltip(jeiSyncMode)));
+        CreateGui.addJeiSyncButton(builder, 25, 18, jeiSyncMode, ACTION_JEI_SYNC);
 
         builder.addWidget(new TextFieldWidget("search", 65, 22, 108, 10, search, "Search...", 50, ACTION_SEARCH));
 
         // Optional Create Stock Keeper lock/unlock button (controlled by server config enableVaultLocking)
         if (resolveLockEnabled(world, pos)) {
             boolean locked = resolveLocked(world, pos);
-            int lockU = locked ? 16 : 32;
-            String lockTooltip = locked
-                    ? "key:create.gui.stock_keeper.network_locked\n"
-                            + "key:create.gui.stock_keeper.network_lock_tip\n"
-                            + "key:create.gui.stock_keeper.network_lock_tip_2"
-                    : "key:create.gui.stock_keeper.network_open\n"
-                            + "key:create.gui.stock_keeper.network_lock_tip\n"
-                            + "key:create.gui.stock_keeper.network_lock_tip_2";
-            builder.addWidget(TextureWidget.of("lock_tex", 186, 18, 15, 16, TEX_STOCK_KEEPER, lockU, 176));
-            builder.addWidget(new ButtonWidget("lock_btn", 186, 18, 15, 16, "", ACTION_TOGGLE_LOCK, true)
-                    .withTooltip(lockTooltip));
+            CreateGui.addLockButton(builder, 186, 18, locked, ACTION_TOGGLE_LOCK);
         }
 
         // 6. Centered interactive natural oak vault slots scaled to actual vault capacity (up to 9x6 = 54 visible)
@@ -421,11 +366,7 @@ public final class VaultScreenHandler implements ScreenHandler {
             int col = slotIndex % COLUMNS;
             int sx = 31 + col * 18;
             int sy = 36 + row * 18;
-            builder.addWidget(TextureWidget.of(
-                    "vslot_bg_" + row + "_" + col,
-                    sx, sy, 18, 18,
-                    TEX_STOCK_KEEPER, 32, 200
-            ));
+            CreateGui.addStockKeeperSlotBg(builder, "vslot_bg_" + row + "_" + col, sx, sy);
             builder.addWidget(new SlotWidget(
                     "vslot_" + row + "_" + col,
                     slotIndex,
@@ -438,8 +379,7 @@ public final class VaultScreenHandler implements ScreenHandler {
         // 7. Create scrollbar thumb (accent-tinted for Vibrant Vaults, only shown when vault exceeds visible slots)
         if (maxScrollRow > 0) {
             int thumbY = 37 + Math.round((88.0f * scrollRow) / maxScrollRow);
-            builder.addWidget(TextureWidget.of("scrollbar_thumb", 197, thumbY, 5, 20, TEX_STOCK_KEEPER, 219, 192)
-                    .withTint(tint.ribbonTintRgb()));
+            CreateGui.addScrollbarThumb(builder, 197, thumbY, tint.ribbonTintRgb());
         }
 
         return builder.build();

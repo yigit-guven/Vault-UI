@@ -12,6 +12,7 @@
 - **Item Loss on `> 64` Stacking**: Fixed identical items disappearing when stacking past 64 in combined vault slots via live-stack writeback and chunked vault insertion.
 
 ### Changed
+- **Create: Shared UI Helpers**: Switched to `Create: Shared` `1.0.0.3`'s `CreateGui` helpers for Stock Keeper textures, bitmap count font, recipe viewer sync button, lock button, slot backgrounds, scrollbar thumb, and localized tooltips.
 - **Dev Client**: Added optional JEI (+ `mezz_config`) auto-staging to `create-shared-runclient.gradle` for testing recipe viewer sync.
 
 ## [2.0.1] - 2026-12-27
