@@ -1,6 +1,7 @@
 package net.yigitguven.vault_ui;
 
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import net.yigitguven.create_shared.api.storage.VaultAccess;
 
@@ -10,41 +11,49 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Aggregates, filters, sorts, and formats stacks from a {@link VaultAccess}.
  */
 public final class VaultAggregator {
-    public record AggregatedItem(ResourceId itemId, long totalCount, int firstSlot, int lastSlot) {
+    private record StackKey(ResourceId itemId, DataTag data) {
+        static StackKey of(ItemStackData stack) {
+            DataTag copy = (stack.data() == null || stack.data().isEmpty()) ? new DataTag() : stack.data().copy();
+            return new StackKey(stack.itemId(), copy);
+        }
+    }
+
+    public record AggregatedItem(ResourceId itemId, DataTag data, long totalCount, int firstSlot, int lastSlot) {
+        public AggregatedItem(ResourceId itemId, long totalCount, int firstSlot, int lastSlot) {
+            this(itemId, new DataTag(), totalCount, firstSlot, lastSlot);
+        }
     }
 
     private VaultAggregator() {
     }
 
     public static List<AggregatedItem> aggregate(VaultAccess vault, String searchQuery, VaultSortMode sortMode) {
-        Map<ResourceId, AggregatedItem> merged = new LinkedHashMap<>();
+        Map<StackKey, AggregatedItem> merged = new LinkedHashMap<>();
         int slots = vault.getSlotCount();
         for (int i = 0; i < slots; i++) {
             ItemStackData stack = vault.getStack(i);
             if (stack == null || stack.isEmpty()) {
                 continue;
             }
-            ResourceId id = stack.itemId();
-            AggregatedItem prev = merged.get(id);
+            StackKey key = StackKey.of(stack);
+            AggregatedItem prev = merged.get(key);
             if (prev == null) {
-                merged.put(id, new AggregatedItem(id, stack.count(), i, i));
+                merged.put(key, new AggregatedItem(key.itemId(), key.data(), stack.count(), i, i));
             } else {
-                merged.put(id, new AggregatedItem(id, prev.totalCount() + stack.count(), prev.firstSlot(), i));
+                merged.put(key, new AggregatedItem(key.itemId(), key.data(), prev.totalCount() + stack.count(), prev.firstSlot(), i));
             }
         }
 
         String filter = searchQuery == null ? "" : searchQuery.trim().toLowerCase(Locale.ROOT);
         List<AggregatedItem> result = new ArrayList<>();
         for (AggregatedItem entry : merged.values()) {
-            if (filter.isEmpty()
-                    || entry.itemId().path().toLowerCase(Locale.ROOT).contains(filter)
-                    || entry.itemId().namespace().toLowerCase(Locale.ROOT).contains(filter)
-                    || prettyName(entry.itemId()).toLowerCase(Locale.ROOT).contains(filter)) {
+            if (matchesFilter(entry.itemId(), entry.data(), filter)) {
                 result.add(entry);
             }
         }
@@ -62,25 +71,58 @@ public final class VaultAggregator {
         return result;
     }
 
+    private static boolean matchesFilter(ResourceId id, DataTag data, String filter) {
+        if (filter.isEmpty()
+                || id.path().toLowerCase(Locale.ROOT).contains(filter)
+                || id.namespace().toLowerCase(Locale.ROOT).contains(filter)
+                || prettyName(id).toLowerCase(Locale.ROOT).contains(filter)) {
+            return true;
+        }
+        if (data != null && data.contains("__revel_components_snbt")) {
+            String snbt = data.getString("__revel_components_snbt", "").toLowerCase(Locale.ROOT);
+            return snbt.contains(filter) || snbt.contains(filter.replace(' ', '_'));
+        }
+        return false;
+    }
+
     public static ItemStackData extractMatching(VaultAccess vault, ResourceId targetItem, int maxAmount) {
+        return extractMatching(vault, targetItem, null, maxAmount);
+    }
+
+    public static ItemStackData extractMatching(VaultAccess vault, ResourceId targetItem, DataTag targetData, int maxAmount) {
         if (VaultConfig.PREVENT_ITEM_RETRIEVAL.get() || maxAmount <= 0) {
             return ItemStackData.EMPTY;
         }
+        DataTag normalizedTarget = targetData == null ? null : (targetData.isEmpty() ? new DataTag() : targetData);
         int remaining = maxAmount;
         int collected = 0;
+        DataTag matchedData = null;
         int slots = vault.getSlotCount();
         for (int i = 0; i < slots && remaining > 0; i++) {
             ItemStackData stack = vault.getStack(i);
             if (stack == null || stack.isEmpty() || !stack.itemId().equals(targetItem)) {
                 continue;
             }
+            DataTag stackData = (stack.data() == null || stack.data().isEmpty()) ? new DataTag() : stack.data();
+            if (normalizedTarget != null) {
+                if (!Objects.equals(normalizedTarget, stackData)) {
+                    continue;
+                }
+            } else if (matchedData != null && !Objects.equals(matchedData, stackData)) {
+                continue;
+            }
             ItemStackData extracted = vault.extractItem(i, remaining, false);
             if (extracted != null && !extracted.isEmpty()) {
+                if (matchedData == null) {
+                    matchedData = stackData.copy();
+                }
                 collected += extracted.count();
                 remaining -= extracted.count();
             }
         }
-        return collected > 0 ? ItemStackData.of(targetItem, collected) : ItemStackData.EMPTY;
+        return collected > 0
+                ? new ItemStackData(targetItem, collected, matchedData != null ? matchedData : new DataTag())
+                : ItemStackData.EMPTY;
     }
 
     public static ItemStackData deposit(VaultAccess vault, ItemStackData stack) {

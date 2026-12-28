@@ -6,14 +6,18 @@
 
 ## What it does
 
-- Uses Create's own Stock Keeper, player inventory, and count font textures.
+- Styled to match Create's Item Vault: industrial dark slate-steel casing, riveted bulkheads, warm brass hardware, dark-steel slots, compact arrow-free player inventory, and Create's bitmap count font.
 - Shows real, scrollable slots based on the vault's size (mouse wheel or scrollbar).
-- **Left-click** takes 1 item. **Right-click** takes half a stack. **Middle-click** grabs a stack. **Shift+click** moves a stack to inventory. **Shift+double-click** takes/deposits all. **Shift+drag** moves across slots.
-- Client config in the Mods menu: sort order (`Number` or `Alphabetic`), `groupSameItems` (combines identical items into single `> 64` slots by default), and **UI Style** submenu (`Default` Create-styled UI or `Legacy` UI with `Light` / `Dark` theme).
+- **Empty cursor:** **Left-click** takes `1` item, **Right-click** takes half a stack, **Middle-click** grabs a stack.
+- **Holding an item:** **Left-click** any vault slot to deposit the whole stack, **Right-click** to deposit `1` (even when all visible slots are full).
+- **Shift+click** moves a full stack to/from inventory, **Shift+double-click** takes/deposits all matching, and **Shift+drag** moves across slots.
+- **Quick Stack** toolbar button deposits matching items from your main inventory (leaving your hotbar alone).
+- Preserves full item data (enchantments, durability, custom names, potions, shulkers, and modded components).
+- Search bar matches item names, mod IDs, and enchantments/components; **right-click** to clear. Syncs with JEI/EMI (mode saved per player).
+- Client config in the Mods menu: sort order (`Number` or `Alphabetic`), `groupSameItems` (combines identical items into single `> 64` slots by default), and **UI Style** submenu (`Default` Create Item Vault UI or `Legacy` UI with `Light` / `Dark` theme).
 - Server config options: `preventItemRetrieval`, `preventItemInsertion`, and optional Vault Locking (`enableVaultLocking`, off by default — adds Create's lock button to prevent other players from opening locked vaults).
-- Search bar with Recipe Viewer sync button (mode is saved per player).
 - Sorts by item count when opened and keeps slots in place while open (search still updates live).
-- Supports **Create: Vibrant Vaults**: uses each vault's block name and colors the frame trim and ribbon.
+- Supports **Create: Vibrant Vaults**: uses each vault's block name and tints the steel frame and scrollbar thumb.
 - Skips opening the UI when holding funnels, chutes, packagers, wrenches, pipes, hoppers, or another vault.
 
 ## Requires

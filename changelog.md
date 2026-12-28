@@ -1,3 +1,18 @@
+## [2.0.3] - 2026-12-28
+
+### Fixed
+- **Enchantment, Durability & Component Loss**: Requires Revel Lib `1.0.1.3` and Create: Shared `1.0.0.4` with full lossless `DataComponentPatch` round-trip preservation so enchantments, stored enchantments, durability, custom names, potions, shulker contents, and modded item components are never stripped inside Item Vaults. Fixed `VaultAggregator` to group and extract stacks by both item ID and component data.
+- **EMI / JEI Bottom Search Bar Overlap**: Redesigned the Default Vault UI height from `262px` down to a compact `232px` (keeping all 6 full rows / 54 slots) and enabled automatic recipe-viewer bottom-margin clearance so the player hotbar stays completely accessible above EMI/JEI search bars.
+- **Easy Item Deposit / Putting Items Back**: Enabled direct backing-vault insertion when left-clicking (deposits whole cursor stack), right-clicking (deposits `1`), or Shift+clicking from the player inventory—even when all visible vault slots are full or a search filter is active. Removed the accidental take-more-on-left-click behavior while holding a cursor stack and hardened chunked insertion for unstackable items.
+- **Grouped Slot Safety**: Added defense-in-depth so oversized (`> 64`) grouped slots are never accidentally wiped during slot replacement.
+
+### Changed
+- **Create Item Vault Style Redesign**: Replaced the cardboard-brown Package/Stock Keeper textures in Default UI with a custom `256×256` industrial steel-and-brass Item Vault theme (`vault_ui.png`): dark slate-steel casing, riveted side bulkheads, warm brass corner brackets and divider trim, recessed dark-steel slots (with riveted filler plates for smaller vaults), recessed search trough with magnifying glass icon, brass scrollbar thumb, and a compact arrow-free brushed metallic player inventory panel. Vibrant Vaults dye variants smoothly tint the steel plating and scrollbar thumb.
+
+### Added
+- **Quick Stack Matching Button**: Added a Quick Stack toolbar button (hidden when `preventItemInsertion` is enabled) that deposits matching items from your main inventory into the vault while leaving your hotbar untouched.
+- **Component-Aware Search & Search UX**: Searching now also matches item component data (e.g. enchantment names like `mending` or `silk touch`), right-clicking the search box clears it, and clicking outside unfocuses it so `E` immediately closes the screen.
+
 ## [2.0.2] - 2026-12-27
 
 ### Added

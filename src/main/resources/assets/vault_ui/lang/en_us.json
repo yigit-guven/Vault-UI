@@ -4,5 +4,7 @@
   "vault_ui.config.darkMode": "Dark Mode",
   "vault_ui.config.sortMode": "Default Sort Mode",
   "vault_ui.config.vibrantColors": "Colored Vault UIs",
-  "vault_ui.config.jeiSync": "Sync with JEI/EMI"
+  "vault_ui.config.jeiSync": "Sync with JEI/EMI",
+  "vault_ui.gui.quick_stack": "Quick Stack Matching",
+  "vault_ui.gui.quick_stack.tip": "Deposits matching items from your inventory (excluding hotbar)"
 }

@@ -44,8 +44,11 @@ public final class VaultScreenHandler implements ScreenHandler {
     public static final int ROWS = 6;
     public static final int PAGE_SIZE = COLUMNS * ROWS;
 
+    private static final ResourceId VAULT_UI_TEXTURE =
+            ResourceId.of(VaultUiMod.MOD_ID, "textures/gui/vault_ui.png");
     private static final String ACTION_SEARCH = "search";
     private static final String ACTION_JEI_SYNC = "jei_sync";
+    private static final String ACTION_DEPOSIT_MATCHING = "deposit_matching";
     private static final String ACTION_TOGGLE_LOCK = "toggle_lock";
     private static final String ACTION_PREV_PAGE = "prev_page";
     private static final String ACTION_NEXT_PAGE = "next_page";
@@ -378,8 +381,18 @@ public final class VaultScreenHandler implements ScreenHandler {
             out.putInt("revel_progress_border_rgb", theme.outlineRgb());
             out.putBoolean("revel_bulk_slot_clicks", true);
             out.putBoolean("revel_compact_slot_counts", true);
+            out.putBoolean("revel_direct_deposit", true);
+            out.putString("revel_deposit_matching_action", ACTION_DEPOSIT_MATCHING);
         } else {
-            CreateGui.applyStockKeeperBehavior(out, syncMode, 194, 36, 12, 110);
+            CreateGui.applyStockKeeperBehavior(out, syncMode, 195, 29, 11, 108);
+            out.putBoolean("revel_direct_deposit", true);
+            out.putString("revel_deposit_matching_action", ACTION_DEPOSIT_MATCHING);
+            out.putBoolean("revel_custom_slot_textures", true);
+            out.putInt("revel_player_inv_x", 32);
+            out.putInt("revel_player_inv_y", 156);
+            out.putInt("revel_hotbar_y", 213);
+            out.putInt("revel_inv_label_y", 146);
+            out.putInt("revel_inv_label_color", 0x404040);
         }
     }
 
@@ -516,80 +529,85 @@ public final class VaultScreenHandler implements ScreenHandler {
         VaultTheme.CreateTint tint = VaultTheme.resolveCreateTint(resolveVaultColor(world, pos));
 
         ScreenSettings.Builder builder = ScreenSettings.builder("")
-                .size(224, 262)
+                .size(224, 232)
                 .syncIntervalTicks(5)
                 .showPlayerInventory(true);
 
-        // 1. Top title ribbon (accent-tinted for Vibrant Vaults)
-        builder.addWidget(TextureWidget.of("bg_header_ribbon", 0, 0, 224, 16, CreateGui.STOCK_KEEPER_TEXTURE, 16, 0)
+        // 1. Top title bar: Create Item Vault steel plating (tinted) + warm brass corner hardware & divider (untinted)
+        builder.addWidget(TextureWidget.of("bg_header_steel", 0, 0, 224, 13, VAULT_UI_TEXTURE, 0, 0)
                 .withTint(tint.ribbonTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_header_brass", 0, 0, 224, 13, VAULT_UI_TEXTURE, 0, 84));
 
-        // Search row: tinted outer casing rails + natural dark-oak search bar interior
-        builder.addWidget(TextureWidget.of("bg_search_l", 8, 16, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 24, 16)
-                .withTint(tint.trimTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_search_mid", 16, 16, 192, 20, CreateGui.STOCK_KEEPER_TEXTURE, 32, 16));
-        builder.addWidget(TextureWidget.of("bg_search_r", 208, 16, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 224, 16)
+        // 2. Compact toolbar housing band (y = 13..29): riveted steel outer rails + recessed toolbar interior
+        builder.addWidget(TextureWidget.of("bg_toolbar", 8, 13, 208, 16, VAULT_UI_TEXTURE, 0, 16)
                 .withTint(tint.trimTintRgb()));
 
-        // 2. Repeatable body (y = 36..144, 108px = 6 rows): tinted outer casing rails + natural oak interior
-        for (int i = 0; i < 5; i++) {
-            int y = 36 + i * 20;
-            builder.addWidget(TextureWidget.of("bg_body_l_" + i, 8, y, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 24, 48)
+        // 3. Left & right riveted steel vault bulkheads (y = 29..137, 3 x 36px = 108px = 6 full rows)
+        for (int i = 0; i < 3; i++) {
+            int y = 29 + i * 36;
+            builder.addWidget(TextureWidget.of("bg_bulkhead_l_" + i, 8, y, 23, 36, VAULT_UI_TEXTURE, 0, 36)
                     .withTint(tint.trimTintRgb()));
-            builder.addWidget(TextureWidget.of("bg_body_m_" + i, 16, y, 192, 20, CreateGui.STOCK_KEEPER_TEXTURE, 32, 48));
-            builder.addWidget(TextureWidget.of("bg_body_r_" + i, 208, y, 8, 20, CreateGui.STOCK_KEEPER_TEXTURE, 224, 48)
+            builder.addWidget(TextureWidget.of("bg_bulkhead_r_" + i, 193, y, 23, 36, VAULT_UI_TEXTURE, 185, 36)
                     .withTint(tint.trimTintRgb()));
         }
-        builder.addWidget(TextureWidget.of("bg_body_l_5", 8, 136, 8, 8, CreateGui.STOCK_KEEPER_TEXTURE, 24, 48)
-                .withTint(tint.trimTintRgb()));
-        builder.addWidget(TextureWidget.of("bg_body_m_5", 16, 136, 192, 8, CreateGui.STOCK_KEEPER_TEXTURE, 32, 48));
-        builder.addWidget(TextureWidget.of("bg_body_r_5", 208, 136, 8, 8, CreateGui.STOCK_KEEPER_TEXTURE, 224, 48)
-                .withTint(tint.trimTintRgb()));
 
-        // 3. Beveled bottom rim (y = 144..160, accent-tinted for Vibrant Vaults)
-        builder.addWidget(TextureWidget.of("bg_footer", 8, 144, 208, 16, CreateGui.STOCK_KEEPER_TEXTURE, 24, 144)
+        // 4. Bottom vault rim cap (y = 137..142): steel plate (tinted) + brass guards & center clasp (untinted)
+        builder.addWidget(TextureWidget.of("bg_footer_steel", 8, 137, 208, 5, VAULT_UI_TEXTURE, 0, 76)
                 .withTint(tint.trimTintRgb()));
+        builder.addWidget(TextureWidget.of("bg_footer_brass", 8, 137, 208, 5, VAULT_UI_TEXTURE, 0, 100));
 
-        // 4. Arrow-free Create Player Inventory panel centered at x = 24 (y = 162..262, untouched natural silver)
-        CreateGui.addArrowFreePlayerInventory(builder, 24, 162);
+        // 5. Compact Create-styled arrow-free Player Inventory panel (y = 143..232)
+        builder.addWidget(TextureWidget.of("bg_player_inv", 24, 143, 176, 89, VAULT_UI_TEXTURE, 0, 132));
 
-        // 5. Header title (vault block's localized display name) on painted ribbon, natural Create JEI sync icon button + tooltip, borderless search bar
+        // 6. Localized vault title, JEI/EMI sync icon, recessed search bar with lens icon, Quick Stack button, optional lock
         ResourceId blockId = world.getBlockId(pos);
         String titleText = (blockId != null && !blockId.path().isEmpty())
                 ? ("key:block." + blockId.namespace() + "." + blockId.path())
                 : "Item Vault";
-        builder.addWidget(new LabelWidget("title", 112, 4, titleText, tint.titleRgb(), true, false));
+        builder.addWidget(new LabelWidget("title", 112, 2, titleText, tint.titleRgb(), true, tint.titleShadow()));
 
-        CreateGui.addJeiSyncButton(builder, 25, 18, jeiSyncMode, ACTION_JEI_SYNC);
+        CreateGui.addJeiSyncButton(builder, 25, 13, jeiSyncMode, ACTION_JEI_SYNC);
 
-        builder.addWidget(new TextFieldWidget("search", 65, 22, 108, 10, search, "Search...", 50, ACTION_SEARCH));
+        builder.addWidget(TextureWidget.of("bg_search_trough", 44, 15, 118, 13, VAULT_UI_TEXTURE, 0, 110));
+        builder.addWidget(new TextFieldWidget("search", 56, 17, 102, 10, search, "Search...", 50, ACTION_SEARCH));
 
-        // Optional Create Stock Keeper lock/unlock button (controlled by server config enableVaultLocking)
-        if (resolveLockEnabled(world, pos)) {
-            boolean locked = resolveLocked(world, pos);
-            CreateGui.addLockButton(builder, 186, 18, locked, ACTION_TOGGLE_LOCK);
+        if (allowInsert) {
+            builder.addWidget(TextureWidget.of("quick_stack_tex", 166, 13, 15, 15, VAULT_UI_TEXTURE, 170, 110));
+            builder.addWidget(new ButtonWidget("quick_stack_btn", 166, 13, 15, 15, "", ACTION_DEPOSIT_MATCHING, true)
+                    .withTooltip("key:vault_ui.gui.quick_stack\ngray:key:vault_ui.gui.quick_stack.tip"));
         }
 
-        // 6. Centered interactive natural oak vault slots scaled to actual vault capacity (up to 9x6 = 54 visible)
-        for (int slotIndex = 0; slotIndex < visibleSlots; slotIndex++) {
+        if (resolveLockEnabled(world, pos)) {
+            boolean locked = resolveLocked(world, pos);
+            CreateGui.addLockButton(builder, 184, 13, locked, ACTION_TOGGLE_LOCK);
+        }
+
+        // 7. Centered 9x6 dark-steel vault slots (inactive positions use riveted bulkhead filler plates)
+        for (int slotIndex = 0; slotIndex < PAGE_SIZE; slotIndex++) {
             int row = slotIndex / COLUMNS;
             int col = slotIndex % COLUMNS;
             int sx = 31 + col * 18;
-            int sy = 36 + row * 18;
-            CreateGui.addStockKeeperSlotBg(builder, "vslot_bg_" + row + "_" + col, sx, sy);
-            builder.addWidget(new SlotWidget(
-                    "vslot_" + row + "_" + col,
-                    slotIndex,
-                    sx + 1, sy + 1,
-                    allowInsert,
-                    allowExtract
-            ));
+            int sy = 29 + row * 18;
+            if (slotIndex < visibleSlots) {
+                builder.addWidget(TextureWidget.of("vslot_bg_" + row + "_" + col, sx, sy, 18, 18, VAULT_UI_TEXTURE, 124, 110));
+                builder.addWidget(new SlotWidget(
+                        "vslot_" + row + "_" + col,
+                        slotIndex,
+                        sx + 1, sy + 1,
+                        allowInsert,
+                        allowExtract
+                ));
+            } else {
+                builder.addWidget(TextureWidget.of("vslot_filler_" + row + "_" + col, sx, sy, 18, 18, VAULT_UI_TEXTURE, 146, 110));
+            }
         }
 
-        // 7. Create scrollbar thumb (accent-tinted for Vibrant Vaults, only shown when vault exceeds visible slots)
+        // 8. Recessed scrollbar groove & brass/accent thumb (only shown when vault exceeds visible slots)
         if (maxScrollRow > 0) {
-            int thumbY = 37 + Math.round((88.0f * scrollRow) / maxScrollRow);
-            CreateGui.addScrollbarThumb(builder, 197, thumbY, tint.ribbonTintRgb());
+            builder.addWidget(TextureWidget.of("scrollbar_track", 197, 29, 7, 108, VAULT_UI_TEXTURE, 236, 0));
+            int thumbY = 30 + Math.round((86.0f * scrollRow) / maxScrollRow);
+            builder.addWidget(TextureWidget.of("scrollbar_thumb", 198, thumbY, 5, 20, VAULT_UI_TEXTURE, 228, 0)
+                    .withTint(tint.thumbTintRgb()));
         }
 
         return builder.build();
@@ -764,10 +782,22 @@ public final class VaultScreenHandler implements ScreenHandler {
         return snapshot != null ? snapshot.getInt(TAG_OCCUPIED, 0) : 0;
     }
 
-    private static boolean matchesSearch(ResourceId id, String filter) {
-        return id.path().toLowerCase(Locale.ROOT).contains(filter)
+    private static boolean matchesSearch(ItemStackData stack, String filter) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        ResourceId id = stack.itemId();
+        if (id.path().toLowerCase(Locale.ROOT).contains(filter)
                 || id.namespace().toLowerCase(Locale.ROOT).contains(filter)
-                || VaultAggregator.prettyName(id).toLowerCase(Locale.ROOT).contains(filter);
+                || VaultAggregator.prettyName(id).toLowerCase(Locale.ROOT).contains(filter)) {
+            return true;
+        }
+        DataTag data = stack.data();
+        if (data != null && data.contains("__revel_components_snbt")) {
+            String snbt = data.getString("__revel_components_snbt", "").toLowerCase(Locale.ROOT);
+            return snbt.contains(filter) || snbt.contains(filter.replace(' ', '_'));
+        }
+        return false;
     }
 
     private static long sumForKey(VaultAccess vault, ItemKey key) {
@@ -795,18 +825,29 @@ public final class VaultScreenHandler implements ScreenHandler {
         }
     }
 
-    private static void insertChunked(VaultAccess vault, ItemStackData template, long amount) {
+    private static ItemStackData insertChunked(VaultAccess vault, ItemStackData template, long amount) {
         long remaining = amount;
         while (remaining > 0L) {
             int chunk = (int) Math.min(64L, remaining);
             ItemStackData remainder = vault.insertItem(template.withCount(chunk), false);
-            int leftover = remainder == null || remainder.isEmpty() ? 0 : remainder.count();
+            int leftover = (remainder == null || remainder.isEmpty()) ? 0 : remainder.count();
             int inserted = chunk - leftover;
             if (inserted <= 0) {
+                if (chunk > 1) {
+                    ItemStackData singleRem = vault.insertItem(template.withCount(1), false);
+                    int singleLeft = (singleRem == null || singleRem.isEmpty()) ? 0 : singleRem.count();
+                    if (singleLeft == 0) {
+                        remaining -= 1L;
+                        continue;
+                    }
+                }
                 break;
             }
             remaining -= inserted;
         }
+        return remaining > 0L
+                ? template.withCount((int) Math.min(Integer.MAX_VALUE, remaining))
+                : ItemStackData.EMPTY;
     }
 
     private static final class VaultScrollInventory implements ItemInventory {
@@ -841,7 +882,7 @@ public final class VaultScreenHandler implements ScreenHandler {
             for (int i = 0; i < slotCount; i++) {
                 ItemStackData stack = vault.getStack(i);
                 if (stack == null || stack.isEmpty()) continue;
-                if (matchesSearch(stack.itemId(), filter)) {
+                if (matchesSearch(stack, filter)) {
                     ItemKey key = ItemKey.of(stack);
                     matchingTotals.merge(key, (long) stack.count(), Long::sum);
                 }
@@ -870,7 +911,7 @@ public final class VaultScreenHandler implements ScreenHandler {
                 ItemStackData stack = vault.getStack(i);
                 if (stack == null || stack.isEmpty()) {
                     empty.add(i);
-                } else if (matchesSearch(stack.itemId(), filter)) {
+                } else if (matchesSearch(stack, filter)) {
                     matching.add(i);
                 }
             }
@@ -961,7 +1002,8 @@ public final class VaultScreenHandler implements ScreenHandler {
                         markEdited(pos, newStack);
                     }
                 } else {
-                    if (!VaultConfig.PREVENT_ITEM_RETRIEVAL.get() && oldTotal > 0L) {
+                    // Defense-in-depth: never wipe an oversized grouped stack when replacing with a different item
+                    if (!VaultConfig.PREVENT_ITEM_RETRIEVAL.get() && oldTotal > 0L && oldTotal <= 64L) {
                         extractForKey(vault, existingKey, oldTotal);
                     }
                     if (!VaultConfig.PREVENT_ITEM_INSERTION.get()) {
@@ -1042,6 +1084,59 @@ public final class VaultScreenHandler implements ScreenHandler {
         @Override
         public boolean canExtract(int slot) {
             return !VaultConfig.PREVENT_ITEM_RETRIEVAL.get();
+        }
+
+        @Override
+        public ItemStackData insertDirect(ItemStackData stack, boolean simulate) {
+            if (stack == null || stack.isEmpty()) {
+                return ItemStackData.EMPTY;
+            }
+            if (VaultConfig.PREVENT_ITEM_INSERTION.get()) {
+                return stack;
+            }
+            if (world.isClientSide()) {
+                return null;
+            }
+            Optional<VaultAccess> vaultOpt = vault();
+            if (vaultOpt.isEmpty()) {
+                return stack;
+            }
+            VaultAccess vault = vaultOpt.get();
+            if (simulate) {
+                ItemStackData rem = vault.insertItem(stack, true);
+                return rem == null ? ItemStackData.EMPTY : rem;
+            }
+            ItemStackData rem = insertChunked(vault, stack, stack.count());
+            if (rem.count() < stack.count()) {
+                markEdited(pos, stack);
+                SessionState state = session(world, pos);
+                if (state.groupedMode) {
+                    syncOpenGroupedOrder(vault, state);
+                } else {
+                    syncOpenSlotOrder(pos, vault, state);
+                }
+            }
+            return rem;
+        }
+
+        @Override
+        public boolean containsMatching(ItemStackData stack) {
+            if (stack == null || stack.isEmpty() || world.isClientSide()) {
+                return false;
+            }
+            Optional<VaultAccess> vaultOpt = vault();
+            if (vaultOpt.isEmpty()) {
+                return false;
+            }
+            VaultAccess vault = vaultOpt.get();
+            ItemKey key = ItemKey.of(stack);
+            int slotCount = vault.getSlotCount();
+            for (int i = 0; i < slotCount; i++) {
+                if (key.matches(vault.getStack(i))) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

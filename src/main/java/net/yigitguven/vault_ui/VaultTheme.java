@@ -105,12 +105,13 @@ public record VaultTheme(
     }
 
     /**
-     * Selective accent tinting preset for Create's built-in textures when viewing a Vibrant Vault.
-     * Only the top ribbon, outer casing rails/bottom rim, title text, and scrollbar accent are painted;
-     * oak wood interior, search bar, slots, and player inventory remain natural Create colors.
+     * Selective steel-and-brass tinting preset for Create: Vault UI's industrial frame.
+     * The default preset matches Create's dark slate-steel Item Vault with warm brass hardware;
+     * Vibrant Vaults dye variants paint the steel plating and scrollbar thumb while keeping
+     * interior slot beds and player inventory clean and high-contrast.
      */
-    public record CreateTint(int ribbonTintRgb, int trimTintRgb, int titleRgb) {
-        public static final CreateTint DEFAULT = new CreateTint(0xFFFFFF, 0xFFFFFF, 0x592424);
+    public record CreateTint(int ribbonTintRgb, int trimTintRgb, int thumbTintRgb, int titleRgb, boolean titleShadow) {
+        public static final CreateTint DEFAULT = new CreateTint(0x52627A, 0x465469, 0xD4A843, 0xF4EFE6, true);
     }
 
     public static CreateTint resolveCreateTint(String vaultColor) {
@@ -123,18 +124,19 @@ public record VaultTheme(
             return CreateTint.DEFAULT;
         }
         return switch (normalized) {
-            case "black" -> new CreateTint(0x4A4E57, 0x3E424A, 0xF5EFE6);
-            case "white" -> new CreateTint(0xF4F6FA, 0xEAECEF, 0x3D2B1F);
+            case "black" -> new CreateTint(0x2F343D, 0x262A32, 0xD4A843, 0xF4EFE6, true);
+            case "white" -> new CreateTint(0xDCE1E8, 0xC6CCD6, 0xD4A843, 0x262930, false);
             default -> {
-                int titleRgb = switch (normalized) {
-                    case "blue", "purple", "brown", "green", "red", "gray", "cyan", "magenta" -> 0xF8F4EC;
-                    default -> 0x3A221A;
-                };
-                yield new CreateTint(
-                        blend(0xFFFFFF, vColor, 0.58f),
-                        blend(0xFFFFFF, vColor, 0.68f),
-                        titleRgb
-                );
+                int ribbon = blend(0x3B4452, vColor, 0.72f);
+                int trim = blend(0x2E3542, vColor, 0.68f);
+                int thumb = blend(0xD4A843, vColor, 0.45f);
+                int rr = (ribbon >> 16) & 0xFF;
+                int rg = (ribbon >> 8) & 0xFF;
+                int rb = ribbon & 0xFF;
+                double luminance = 0.299 * rr + 0.587 * rg + 0.114 * rb;
+                boolean lightBar = luminance > 165.0;
+                int titleRgb = lightBar ? 0x262930 : 0xF4EFE6;
+                yield new CreateTint(ribbon, trim, thumb, titleRgb, !lightBar);
             }
         };
     }
