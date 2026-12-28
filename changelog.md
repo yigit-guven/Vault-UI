@@ -1,3 +1,11 @@
+## [2.0.4] - 2026-12-28
+
+### Fixed
+- **Legacy UI Slot Sync & Misalignment**: `writeSyncData` now includes authoritative `totalSlots` and vault metadata (`totalItems`, `capacity`, `occupied`, `color`, `lockEnabled`, `locked`) synchronously on menu open, preventing the client from defaulting to `54` slots and shifting player inventory items into the vault grid.
+- **Legacy UI Layout & Client Flag Preservation**: Requires Revel Lib `1.0.1.4` so client-only Legacy UI layout/style flags (`revel_player_inv_x`, `revel_player_inv_y`, `revel_hotbar_y`, `revel_inv_label_y`, `revel_slot_style`, `revel_panel_bezel`, `revel_flat_progress_bar`, `revel_bulk_slot_clicks`) are merged cleanly on top of server sync packets and honored for 3D player inventory/hotbar slots.
+- **Legacy Search Box Visibility**: Adjusted the Legacy search field to `y = 3, height = 13` so it keeps its crisp visible border and readable text instead of triggering borderless white-text mode.
+- **Legacy Server-Side Sort & Bulk Click Sync**: Added `SessionState.useLegacySort` so clicking the Legacy sort button (`# / E / A / M`) also sorts properly on the server, and updated bulk clicks to refresh and sync slots cleanly.
+
 ## [2.0.3] - 2026-12-28
 
 ### Fixed
