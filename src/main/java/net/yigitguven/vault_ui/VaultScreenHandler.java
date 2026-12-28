@@ -590,10 +590,13 @@ public final class VaultScreenHandler implements ScreenHandler {
                     .withTooltip("key:vault_ui.gui.quick_stack\ngray:key:vault_ui.gui.quick_stack.tip"));
         }
 
-        // Create's native Lock/Unlock padlock button
+        // Vault-themed Create Lock/Unlock padlock button
         if (resolveLockEnabled(world, pos)) {
             boolean locked = resolveLocked(world, pos);
-            CreateGui.addLockButton(builder, 184, 17, locked, ACTION_TOGGLE_LOCK);
+            int lockU = locked ? 16 : 32;
+            builder.addWidget(TextureWidget.of("lock_tex", 184, 17, 15, 16, VAULT_UI_TEXTURE, lockU, 176));
+            builder.addWidget(new ButtonWidget("lock_btn", 184, 17, 15, 16, "", ACTION_TOGGLE_LOCK, true)
+                    .withTooltip(CreateGui.lockButtonTooltip(locked)));
         }
 
         // 7. Centered 9x6 Create-styled Item Vault blue-slate slots
