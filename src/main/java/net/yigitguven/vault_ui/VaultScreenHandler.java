@@ -2,6 +2,7 @@ package net.yigitguven.vault_ui;
 
 import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.inventory.ItemInventory;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
@@ -45,6 +46,7 @@ public final class VaultScreenHandler implements ScreenHandler {
 
     private static final String ACTION_SEARCH = "search";
     private static final String ACTION_JEI_SYNC = "jei_sync";
+    private static final String ACTION_TOGGLE_LOCK = "toggle_lock";
 
     private static final String TAG_POS = "pos";
     private static final String TAG_SCROLL_ROW = "scrollRow";
@@ -52,6 +54,8 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final String TAG_JEI_SYNC = "jeiSync";
     private static final String TAG_TOTAL_SLOTS = "totalSlots";
     private static final String TAG_COLOR = "color";
+    private static final String TAG_LOCK_ENABLED = "lockEnabled";
+    private static final String TAG_LOCKED = "locked";
 
     private static final Map<BlockPos, SessionState> SERVER_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<BlockPos, SessionState> CLIENT_SESSIONS = new ConcurrentHashMap<>();
@@ -259,6 +263,9 @@ public final class VaultScreenHandler implements ScreenHandler {
         tag.putBlockPos(TAG_POS, pos);
         tag.putInt(TAG_TOTAL_SLOTS, vault.getSlotCount());
         vault.getVaultColor().ifPresent(c -> tag.putString(TAG_COLOR, c));
+        boolean lockEnabled = VaultConfig.ENABLE_VAULT_LOCKING.get();
+        tag.putBoolean(TAG_LOCK_ENABLED, lockEnabled);
+        tag.putBoolean(TAG_LOCKED, lockEnabled && VaultLockManager.isLocked(world, pos));
 
         if (player != null) {
             NetworkService.INSTANCE.sendToPlayer(player.uuid(), VaultUiMod.VAULT_SYNC_PACKET, tag);
@@ -371,6 +378,22 @@ public final class VaultScreenHandler implements ScreenHandler {
 
         builder.addWidget(new TextFieldWidget("search", 65, 22, 108, 10, search, "Search...", 50, ACTION_SEARCH));
 
+        // Optional Create Stock Keeper lock/unlock button (controlled by server config enableVaultLocking)
+        if (resolveLockEnabled(world, pos)) {
+            boolean locked = resolveLocked(world, pos);
+            int lockU = locked ? 16 : 32;
+            String lockTooltip = locked
+                    ? "key:create.gui.stock_keeper.network_locked\n"
+                            + "key:create.gui.stock_keeper.network_lock_tip\n"
+                            + "key:create.gui.stock_keeper.network_lock_tip_2"
+                    : "key:create.gui.stock_keeper.network_open\n"
+                            + "key:create.gui.stock_keeper.network_lock_tip\n"
+                            + "key:create.gui.stock_keeper.network_lock_tip_2";
+            builder.addWidget(TextureWidget.of("lock_tex", 186, 18, 15, 16, TEX_STOCK_KEEPER, lockU, 176));
+            builder.addWidget(new ButtonWidget("lock_btn", 186, 18, 15, 16, "", ACTION_TOGGLE_LOCK, true)
+                    .withTooltip(lockTooltip));
+        }
+
         // 6. Centered interactive natural oak vault slots scaled to actual vault capacity (up to 9x6 = 54 visible)
         for (int slotIndex = 0; slotIndex < visibleSlots; slotIndex++) {
             int row = slotIndex / COLUMNS;
@@ -419,6 +442,18 @@ public final class VaultScreenHandler implements ScreenHandler {
             } else {
                 serverJeiSyncMode = (serverJeiSyncMode + 1) % 4;
             }
+        } else if (ACTION_TOGGLE_LOCK.equals(actionId)) {
+            if (world.isClientSide()) {
+                DataTag snap = CLIENT_SNAPSHOTS.get(pos);
+                if (snap != null) {
+                    snap.putBoolean(TAG_LOCKED, !snap.getBoolean(TAG_LOCKED, false));
+                }
+            } else if (VaultConfig.ENABLE_VAULT_LOCKING.get()) {
+                world.getNearestPlayer(Vec3.blockCenter(pos), 8.0).ifPresent(player -> {
+                    VaultLockManager.toggleLock(world, pos, player);
+                    syncVault(world, pos, null);
+                });
+            }
         }
     }
 
@@ -448,6 +483,22 @@ public final class VaultScreenHandler implements ScreenHandler {
         SessionState state = session(world, pos);
         int next = state.scrollRow + (deltaY > 0 ? -1 : 1);
         state.scrollRow = Math.max(0, Math.min(next, maxScrollRow));
+    }
+
+    private static boolean resolveLockEnabled(WorldAccess world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            return VaultConfig.ENABLE_VAULT_LOCKING.get();
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.get(pos);
+        return snapshot != null && snapshot.getBoolean(TAG_LOCK_ENABLED, false);
+    }
+
+    private static boolean resolveLocked(WorldAccess world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            return VaultConfig.ENABLE_VAULT_LOCKING.get() && VaultLockManager.isLocked(world, pos);
+        }
+        DataTag snapshot = CLIENT_SNAPSHOTS.get(pos);
+        return snapshot != null && snapshot.getBoolean(TAG_LOCKED, false);
     }
 
     private static String resolveVaultColor(WorldAccess world, BlockPos pos) {

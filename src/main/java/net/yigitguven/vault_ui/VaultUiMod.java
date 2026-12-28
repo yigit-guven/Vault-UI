@@ -52,6 +52,11 @@ public class VaultUiMod implements RevelLibMod {
             // Do not open client-only screen; let the server open the real container screen and sync inventory
             return;
         }
+        if (!VaultLockManager.canAccess(event.world(), event.pos(), player)) {
+            player.sendActionBar("key:create.gui.stock_keeper.network_locked");
+            event.cancel();
+            return;
+        }
         VaultScreenHandler.onOpen(event.world(), event.pos());
         VaultScreenHandler.syncVault(event.world(), event.pos(), player);
         event.world().openScreen(VAULT_SCREEN, event.pos());

@@ -26,6 +26,7 @@ public final class VaultConfig {
 
     public static final ConfigValue<Boolean> PREVENT_ITEM_RETRIEVAL;
     public static final ConfigValue<Boolean> PREVENT_ITEM_INSERTION;
+    public static final ConfigValue<Boolean> ENABLE_VAULT_LOCKING;
     public static final ConfigSpec SERVER_SPEC;
 
     static {
@@ -45,6 +46,9 @@ public final class VaultConfig {
         PREVENT_ITEM_INSERTION = server
                 .comment("If true, players cannot deposit items directly through the Vault UI.")
                 .defineBoolean("preventItemInsertion", false);
+        ENABLE_VAULT_LOCKING = server
+                .comment("If true, shows a lock button in the Vault UI allowing players to lock their vaults so other players cannot open them.")
+                .defineBoolean("enableVaultLocking", false);
         SERVER_SPEC = server.build();
     }
 

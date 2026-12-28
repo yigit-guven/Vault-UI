@@ -4,6 +4,7 @@
 - **New Mods-Menu Config**: Replaced the old config with a clean config screen clickable from the Mods menu (via Revel Lib's `RevelConfigScreen`), featuring:
   - `itemOrder`: `NUMBER` (default, highest count first) or `ALPHABETIC` (A–Z).
   - `groupSameItems`: `true` by default — combines identical items into a single slot with counts above 64. Disable to show each vault slot separately.
+- **Optional Vault Locking**: Added server config `enableVaultLocking` (default `false`). When enabled, shows Create's Stock Keeper lock/unlock button so players can lock vaults (across the entire multiblock) and block other players from opening them with Create's localized hotbar message.
 
 ### Fixed
 - **Recipe Viewer Search Sync**: Fixed JEI/EMI search synchronization across all 4 sync modes by upgrading to Revel Lib `1.0.1.2`.
