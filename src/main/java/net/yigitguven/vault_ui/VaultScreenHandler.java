@@ -509,6 +509,20 @@ public final class VaultScreenHandler implements ScreenHandler {
         }
     }
 
+    private static void insertChunked(VaultAccess vault, ItemStackData template, long amount) {
+        long remaining = amount;
+        while (remaining > 0L) {
+            int chunk = (int) Math.min(64L, remaining);
+            ItemStackData remainder = vault.insertItem(template.withCount(chunk), false);
+            int leftover = remainder == null || remainder.isEmpty() ? 0 : remainder.count();
+            int inserted = chunk - leftover;
+            if (inserted <= 0) {
+                break;
+            }
+            remaining -= inserted;
+        }
+    }
+
     private static final class VaultScrollInventory implements ItemInventory {
         private final WorldAccess world;
         private final BlockPos pos;
@@ -653,7 +667,7 @@ public final class VaultScreenHandler implements ScreenHandler {
                 ItemKey existingKey = resolveGroupedKey(vault, state, slot);
                 if (existingKey == null) {
                     if (!newEmpty && !VaultConfig.PREVENT_ITEM_INSERTION.get()) {
-                        vault.insertItem(newStack, false);
+                        insertChunked(vault, newStack, newStack.count());
                         syncOpenGroupedOrder(vault, state);
                     }
                     return;
@@ -668,14 +682,14 @@ public final class VaultScreenHandler implements ScreenHandler {
                     if (delta < 0L && !VaultConfig.PREVENT_ITEM_RETRIEVAL.get()) {
                         extractForKey(vault, existingKey, -delta);
                     } else if (delta > 0L && !VaultConfig.PREVENT_ITEM_INSERTION.get()) {
-                        vault.insertItem(newStack.withCount((int) Math.min(Integer.MAX_VALUE, delta)), false);
+                        insertChunked(vault, newStack, delta);
                     }
                 } else {
                     if (!VaultConfig.PREVENT_ITEM_RETRIEVAL.get() && oldTotal > 0L) {
                         extractForKey(vault, existingKey, oldTotal);
                     }
                     if (!VaultConfig.PREVENT_ITEM_INSERTION.get()) {
-                        vault.insertItem(newStack, false);
+                        insertChunked(vault, newStack, newStack.count());
                     }
                 }
                 syncOpenGroupedOrder(vault, state);
