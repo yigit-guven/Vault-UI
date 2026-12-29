@@ -1,8 +1,12 @@
 ## [2.0.5] - 2026-12-29
 
 ### Fixed
-- **Zero Data Loss & Chest-Like Server Inventory**: Removed all server-side `64+` item grouping from `VaultScreenHandler` and switched container interactions to native `IItemHandler` access (via Revel Lib `1.0.1.5` and Create: Shared `1.0.0.5`). Different modded items, enchanted items, damaged tools, and NBT/component variants can never merge into one slot or lose/reset their data—the server behaves strictly `1:1` like a vanilla Minecraft Chest.
-- **Client-Side-Only `64+` Visual Stacking**: `groupSameItems` now groups identical **stackable** items (`maxStackSize > 1`, matching via `ItemStack.isSameItemSameComponents`) purely on the client UI for display, leaving server slots completely untouched. Unstackable items are never grouped.
+- **Zero Data Loss & Native `IItemHandler` Vault Access**: Switched container interactions to native `IItemHandler` access (via Revel Lib `1.0.1.5` and Create: Shared `1.0.0.5`) so modded items, enchantments, durability, and NBT/component variants never merge incorrectly or lose/reset their data.
+- **Create-Style Native `InventorySummary` Grouping**: Replaced custom `64+` server slot merging with Create's exact `InventorySummary` / `BigItemStack` grouping algorithm (`ItemStack.isSameItemSameComponents`) over native `IItemHandler`, keeping all container stacks legal (`<= maxStackSize`) while showing full-vault totals.
+- **Single-Stack Shift+Click, Shift+Drag & Open Flash**: Single Shift+Click on grouped `>64` slots now moves exactly 1 stack (Shift+Double-Click still moves all possible stacks); Shift+Drag routes cleanly through `slotClicked` with zero disappearing-slot desync; and `revel_summary_counts` is included on the initial `openMenu` packet to eliminate the 1–2 frame `64` flash on open.
+
+### Changed
+- **Generic `ScreenHandler.onSlotClick(SlotClickContext)` Migration**: Moved all Vault UI click rules (Default and Legacy) out of Revel Lib flags into `VaultScreenHandler.onSlotClick` and explicitly opted into `revel_shift_double_click` and `revel_shift_drag` with no change to player experience.
 
 ## [2.0.4] - 2026-12-28
 
