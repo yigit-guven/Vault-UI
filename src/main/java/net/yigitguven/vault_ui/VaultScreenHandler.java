@@ -693,6 +693,10 @@ public final class VaultScreenHandler implements ScreenHandler {
                 default -> false;
             };
         }
+        if (ctx.slotIndex() == -1 && type == SlotClickType.PICKUP && ctx.hasCursorItem()) {
+            ctx.depositCursor(ctx.button() == 1 ? 1 : ctx.cursorCount());
+            return true;
+        }
         if (type == SlotClickType.QUICK_MOVE) {
             ctx.depositPlayerSlot();
             return true;
