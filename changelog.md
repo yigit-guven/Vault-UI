@@ -6,7 +6,7 @@
 - **Single-Stack Shift+Click, Shift+Drag & Open Flash**: Single Shift+Click on grouped `>64` slots now moves exactly 1 stack (Shift+Double-Click still moves all possible stacks); Shift+Drag routes cleanly through `slotClicked` with zero disappearing-slot desync; and `revel_summary_counts` is included on the initial `openMenu` packet to eliminate the 1–2 frame `64` flash on open.
 
 ### Changed
-- **Generic `ScreenHandler.onSlotClick(SlotClickContext)` Migration**: Moved all Vault UI click rules (Default and Legacy) out of Revel Lib flags into `VaultScreenHandler.onSlotClick` and explicitly opted into `revel_shift_double_click` and `revel_shift_drag` with no change to player experience.
+- **Generic `ScreenHandler.onSlotClick(SlotClickContext)` Migration**: Moved all Vault UI click rules (Default and Legacy) out of Revel Lib flags into `VaultScreenHandler.onSlotClick`, explicitly opted into `revel_shift_double_click` and `revel_shift_drag`, and updated Default UI empty-cursor clicks to match vanilla (left-click takes the slot capped at 1 stack; right-click takes half a stack).
 
 ## [2.0.4] - 2026-12-28
 

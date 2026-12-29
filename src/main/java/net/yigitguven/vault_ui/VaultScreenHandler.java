@@ -676,7 +676,8 @@ public final class VaultScreenHandler implements ScreenHandler {
                     if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
                         ctx.takeToCursor(ctx.button() == 1 ? 1 : ctx.slotMaxStackSize());
                     } else {
-                        int amt = ctx.button() == 1 ? Math.max(1, ctx.slotMaxStackSize() / 2) : 1;
+                        int maxTake = Math.min(ctx.slotCount(), ctx.slotMaxStackSize());
+                        int amt = ctx.button() == 1 ? Math.max(1, (maxTake + 1) / 2) : ctx.slotMaxStackSize();
                         ctx.takeToCursor(amt);
                     }
                     yield true;
