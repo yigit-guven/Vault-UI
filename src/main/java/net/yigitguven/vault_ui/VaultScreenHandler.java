@@ -358,10 +358,20 @@ public final class VaultScreenHandler implements ScreenHandler {
         } else if (out.contains(TAG_TOTAL_SLOTS)) {
             cacheClientSnapshotFromSync(pos, out);
         }
-        if (world.isClientSide()) {
-            // Client-side-only visual grouping; server slots stay strictly 1:1 like a vanilla Chest
-            out.putBoolean("revel_client_group_stacks", VaultConfig.GROUP_SAME_ITEMS.get());
+        // Use Create's exact InventorySummary/BigItemStack native grouping algorithm when enabled
+        out.putBoolean("revel_native_summary_group", VaultConfig.GROUP_SAME_ITEMS.get());
+        out.putInt("revel_summary_columns", COLUMNS);
+        String summaryOrder;
+        if (state.useLegacySort || VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
+            summaryOrder = switch (sortMode) {
+                case NAME -> "alphabetic";
+                case MOD_ID -> "mod_id";
+                default -> "count";
+            };
+        } else {
+            summaryOrder = state.itemOrder == VaultItemOrder.ALPHABETIC ? "alphabetic" : "count";
         }
+        out.putString("revel_summary_order", summaryOrder);
         if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
             boolean darkMode = VaultConfig.LEGACY_THEME.get() == VaultLegacyTheme.DARK;
             VaultTheme theme = VaultTheme.resolve(darkMode, resolveVaultColor(world, pos));
