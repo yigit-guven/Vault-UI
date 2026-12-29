@@ -360,6 +360,9 @@ public final class VaultScreenHandler implements ScreenHandler {
         } else if (out.contains(TAG_TOTAL_SLOTS)) {
             cacheClientSnapshotFromSync(pos, out);
         }
+        // Vault UI opts into Shift+Double-Click and Shift+Drag QoL; other Revel Lib mods default to vanilla
+        out.putBoolean("revel_shift_double_click", true);
+        out.putBoolean("revel_shift_drag", true);
         // Use Create's exact InventorySummary/BigItemStack native grouping algorithm when enabled
         out.putBoolean("revel_native_summary_group", VaultConfig.GROUP_SAME_ITEMS.get());
         out.putInt("revel_summary_columns", COLUMNS);
