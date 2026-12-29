@@ -13,6 +13,8 @@ import com.reveltechnologies.revel_lib.api.ui.PanelWidget;
 import com.reveltechnologies.revel_lib.api.ui.ProgressBarWidget;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
+import com.reveltechnologies.revel_lib.api.ui.SlotClickContext;
+import com.reveltechnologies.revel_lib.api.ui.SlotClickType;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
 import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
 import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
@@ -389,19 +391,15 @@ public final class VaultScreenHandler implements ScreenHandler {
             out.putBoolean("revel_flat_progress_bar", true);
             out.putInt("revel_progress_bg_rgb", darkMode ? 0x0A0A0A : 0x8B8B8B);
             out.putInt("revel_progress_border_rgb", theme.outlineRgb());
-            out.putBoolean("revel_bulk_slot_clicks", true);
             out.putBoolean("revel_compact_slot_counts", true);
-            out.putBoolean("revel_direct_deposit", true);
             out.putString("revel_deposit_matching_action", ACTION_DEPOSIT_MATCHING);
         } else {
             CreateGui.applyStockKeeperBehavior(out, syncMode, 195, 34, 11, 108);
-            out.putBoolean("revel_direct_deposit", true);
             out.putString("revel_deposit_matching_action", ACTION_DEPOSIT_MATCHING);
             out.putBoolean("revel_custom_slot_textures", true);
             out.putString("revel_slot_style", "");
             out.putBoolean("revel_panel_bezel", false);
             out.putBoolean("revel_flat_progress_bar", false);
-            out.putBoolean("revel_bulk_slot_clicks", false);
             out.putInt("revel_player_inv_x", 32);
             out.putInt("revel_player_inv_y", 166);
             out.putInt("revel_hotbar_y", 224);
@@ -648,6 +646,54 @@ public final class VaultScreenHandler implements ScreenHandler {
         }
 
         return builder.build();
+    }
+
+    @Override
+    public boolean onSlotClick(SlotClickContext ctx) {
+        SlotClickType type = ctx.clickType();
+        if (ctx.isMachineSlot()) {
+            return switch (type) {
+                case QUICK_CRAFT -> true;
+                case SWAP -> {
+                    ctx.swapWithHotbar(ctx.button());
+                    yield true;
+                }
+                case QUICK_MOVE -> {
+                    ctx.moveSlotToPlayer(ctx.slotMaxStackSize());
+                    yield true;
+                }
+                case PICKUP -> {
+                    if (ctx.hasCursorItem()) {
+                        ctx.depositCursor(ctx.button() == 1 ? 1 : ctx.cursorCount());
+                        yield true;
+                    }
+                    if (!ctx.hasSlotItem()) {
+                        yield true;
+                    }
+                    if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
+                        ctx.takeToCursor(ctx.button() == 1 ? 1 : ctx.slotMaxStackSize());
+                    } else {
+                        int amt = ctx.button() == 1 ? Math.max(1, ctx.slotMaxStackSize() / 2) : 1;
+                        ctx.takeToCursor(amt);
+                    }
+                    yield true;
+                }
+                case CLONE -> {
+                    ctx.takeToCursor(ctx.slotMaxStackSize());
+                    yield true;
+                }
+                case THROW -> {
+                    ctx.dropFromSlot(ctx.button() == 1 ? ctx.slotMaxStackSize() : 1);
+                    yield true;
+                }
+                default -> false;
+            };
+        }
+        if (type == SlotClickType.QUICK_MOVE) {
+            ctx.depositPlayerSlot();
+            return true;
+        }
+        return false;
     }
 
     @Override
