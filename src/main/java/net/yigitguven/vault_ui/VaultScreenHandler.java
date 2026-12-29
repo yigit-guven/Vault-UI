@@ -110,11 +110,9 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static final class SessionState {
         int scrollRow = 0;
         String search = "";
-        boolean groupedMode = VaultConfig.GROUP_SAME_ITEMS.get();
         VaultItemOrder itemOrder = VaultConfig.ITEM_ORDER.get();
         boolean useLegacySort = VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY;
         VaultSortMode legacySortMode = VaultConfig.getSavedLegacySortMode();
-        final List<ItemKey> groupedOrder = new ArrayList<>();
         final List<Integer> slotOrder = new ArrayList<>();
         final Set<Integer> knownOccupied = new HashSet<>();
     }
@@ -131,25 +129,6 @@ public final class VaultScreenHandler implements ScreenHandler {
     private static long lastEditedTime(BlockPos pos, ItemKey key) {
         Map<ItemKey, Long> map = LAST_EDITED_TIMES.get(pos);
         return map != null ? map.getOrDefault(key, 0L) : 0L;
-    }
-
-    private static Comparator<ItemKey> groupedComparator(BlockPos pos, SessionState state, Map<ItemKey, Long> totals) {
-        if (state.useLegacySort || VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
-            return switch (state.legacySortMode) {
-                case COUNT -> Comparator.comparingLong((ItemKey k) -> totals.getOrDefault(k, 0L)).reversed()
-                        .thenComparing(k -> VaultAggregator.prettyName(k.itemId()), String.CASE_INSENSITIVE_ORDER);
-                case LAST_EDITED -> Comparator.comparingLong((ItemKey k) -> lastEditedTime(pos, k)).reversed()
-                        .thenComparing(Comparator.comparingLong((ItemKey k) -> totals.getOrDefault(k, 0L)).reversed());
-                case NAME -> Comparator.comparing((ItemKey k) -> VaultAggregator.prettyName(k.itemId()), String.CASE_INSENSITIVE_ORDER);
-                case MOD_ID -> Comparator.comparing((ItemKey k) -> k.itemId().namespace(), String.CASE_INSENSITIVE_ORDER)
-                        .thenComparing(k -> VaultAggregator.prettyName(k.itemId()), String.CASE_INSENSITIVE_ORDER);
-            };
-        }
-        return state.itemOrder == VaultItemOrder.ALPHABETIC
-                ? Comparator.comparing((ItemKey k) -> VaultAggregator.prettyName(k.itemId()), String.CASE_INSENSITIVE_ORDER)
-                        .thenComparing(Comparator.comparingLong((ItemKey k) -> totals.getOrDefault(k, 0L)).reversed())
-                : Comparator.comparingLong((ItemKey k) -> totals.getOrDefault(k, 0L)).reversed()
-                        .thenComparing(k -> VaultAggregator.prettyName(k.itemId()), String.CASE_INSENSITIVE_ORDER);
     }
 
     private static Comparator<Integer> slotComparator(BlockPos pos, VaultAccess vault, SessionState state) {
@@ -222,48 +201,15 @@ public final class VaultScreenHandler implements ScreenHandler {
         SessionState state = session(world, pos);
         state.scrollRow = 0;
         state.search = "";
-        state.groupedMode = VaultConfig.GROUP_SAME_ITEMS.get();
         state.itemOrder = VaultConfig.ITEM_ORDER.get();
         state.useLegacySort = VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY;
         state.legacySortMode = world.isClientSide() ? clientLegacySortMode : serverLegacySortMode;
-        state.groupedOrder.clear();
         state.slotOrder.clear();
         state.knownOccupied.clear();
         if (!world.isClientSide()) {
-            CreateWorldService.INSTANCE.getVault(world, pos).ifPresent(vault -> {
-                if (state.groupedMode) {
-                    initSortedGroupedOrder(pos, vault, state);
-                } else {
-                    initSortedSlotOrder(pos, vault, state);
-                }
-            });
-        }
-    }
-
-    private static void initSortedGroupedOrder(BlockPos pos, VaultAccess vault, SessionState state) {
-        Map<ItemKey, Long> totals = new LinkedHashMap<>();
-        int slotCount = vault.getSlotCount();
-        for (int i = 0; i < slotCount; i++) {
-            ItemStackData stack = vault.getStack(i);
-            if (stack == null || stack.isEmpty()) continue;
-            ItemKey key = ItemKey.of(stack);
-            totals.merge(key, (long) stack.count(), Long::sum);
-        }
-        List<ItemKey> keys = new ArrayList<>(totals.keySet());
-        keys.sort(groupedComparator(pos, state, totals));
-        state.groupedOrder.clear();
-        state.groupedOrder.addAll(keys);
-    }
-
-    private static void syncOpenGroupedOrder(VaultAccess vault, SessionState state) {
-        int slotCount = vault.getSlotCount();
-        for (int i = 0; i < slotCount; i++) {
-            ItemStackData stack = vault.getStack(i);
-            if (stack == null || stack.isEmpty()) continue;
-            ItemKey key = ItemKey.of(stack);
-            if (!state.groupedOrder.contains(key)) {
-                state.groupedOrder.add(key);
-            }
+            CreateWorldService.INSTANCE.getVault(world, pos).ifPresent(vault ->
+                    initSortedSlotOrder(pos, vault, state)
+            );
         }
     }
 
@@ -411,6 +357,10 @@ public final class VaultScreenHandler implements ScreenHandler {
             out.putBoolean(TAG_LOCKED, lockEnabled && VaultLockManager.isLocked(world, pos));
         } else if (out.contains(TAG_TOTAL_SLOTS)) {
             cacheClientSnapshotFromSync(pos, out);
+        }
+        if (world.isClientSide()) {
+            // Client-side-only visual grouping; server slots stay strictly 1:1 like a vanilla Chest
+            out.putBoolean("revel_client_group_stacks", VaultConfig.GROUP_SAME_ITEMS.get());
         }
         if (VaultConfig.UI_STYLE.get() == VaultUiStyle.LEGACY) {
             boolean darkMode = VaultConfig.LEGACY_THEME.get() == VaultLegacyTheme.DARK;
@@ -723,13 +673,9 @@ public final class VaultScreenHandler implements ScreenHandler {
             state.legacySortMode = next;
             state.scrollRow = 0;
             if (!world.isClientSide()) {
-                CreateWorldService.INSTANCE.getVault(world, pos).ifPresent(vault -> {
-                    if (state.groupedMode) {
-                        initSortedGroupedOrder(pos, vault, state);
-                    } else {
-                        initSortedSlotOrder(pos, vault, state);
-                    }
-                });
+                CreateWorldService.INSTANCE.getVault(world, pos).ifPresent(vault ->
+                        initSortedSlotOrder(pos, vault, state)
+                );
             }
         } else if (ACTION_PREV_PAGE.equals(actionId)) {
             SessionState state = session(world, pos);
@@ -946,28 +892,14 @@ public final class VaultScreenHandler implements ScreenHandler {
             return CreateWorldService.INSTANCE.getVault(world, pos);
         }
 
-        private ItemKey resolveGroupedKey(VaultAccess vault, SessionState state, int visibleIndex) {
-            syncOpenGroupedOrder(vault, state);
-            String filter = state.search == null ? "" : state.search.trim().toLowerCase(Locale.ROOT);
-            int targetIdx = state.scrollRow * COLUMNS + visibleIndex;
-            if (filter.isEmpty()) {
-                return (targetIdx >= 0 && targetIdx < state.groupedOrder.size())
-                        ? state.groupedOrder.get(targetIdx)
-                        : null;
-            }
-            Map<ItemKey, Long> matchingTotals = new LinkedHashMap<>();
-            int slotCount = vault.getSlotCount();
-            for (int i = 0; i < slotCount; i++) {
-                ItemStackData stack = vault.getStack(i);
-                if (stack == null || stack.isEmpty()) continue;
-                if (matchesSearch(stack, filter)) {
-                    ItemKey key = ItemKey.of(stack);
-                    matchingTotals.merge(key, (long) stack.count(), Long::sum);
-                }
-            }
-            List<ItemKey> matching = new ArrayList<>(matchingTotals.keySet());
-            matching.sort(groupedComparator(pos, state, matchingTotals));
-            return (targetIdx >= 0 && targetIdx < matching.size()) ? matching.get(targetIdx) : null;
+        @Override
+        public Object getNativeInventory() {
+            return vault().map(VaultAccess::getNativeHandler).orElse(null);
+        }
+
+        @Override
+        public int mapToNativeSlot(int slot) {
+            return vault().map(v -> mapSlotIndex(v, session(world, pos), slot)).orElse(-1);
         }
 
         private int mapSlotIndex(VaultAccess vault, SessionState state, int visibleIndex) {
@@ -1005,7 +937,7 @@ public final class VaultScreenHandler implements ScreenHandler {
 
         @Override
         public int getMaxStackSize(int slot) {
-            return session(world, pos).groupedMode ? Integer.MAX_VALUE : 64;
+            return 64;
         }
 
         @Override
@@ -1019,17 +951,6 @@ public final class VaultScreenHandler implements ScreenHandler {
             }
             VaultAccess vault = vaultOpt.get();
             SessionState state = session(world, pos);
-            if (state.groupedMode) {
-                ItemKey key = resolveGroupedKey(vault, state, slot);
-                if (key == null) {
-                    return ItemStackData.EMPTY;
-                }
-                long total = sumForKey(vault, key);
-                if (total <= 0L) {
-                    return ItemStackData.EMPTY;
-                }
-                return new ItemStackData(key.itemId(), (int) Math.min(Integer.MAX_VALUE, total), key.dataCopy().copy());
-            }
             int realSlot = mapSlotIndex(vault, state, slot);
             if (realSlot < 0) {
                 return ItemStackData.EMPTY;
@@ -1053,45 +974,6 @@ public final class VaultScreenHandler implements ScreenHandler {
             VaultAccess vault = vaultOpt.get();
             SessionState state = session(world, pos);
             boolean newEmpty = newStack == null || newStack.isEmpty();
-
-            if (state.groupedMode) {
-                ItemKey existingKey = resolveGroupedKey(vault, state, slot);
-                if (existingKey == null) {
-                    if (!newEmpty && !VaultConfig.PREVENT_ITEM_INSERTION.get()) {
-                        insertChunked(vault, newStack, newStack.count());
-                        markEdited(pos, newStack);
-                        syncOpenGroupedOrder(vault, state);
-                    }
-                    return;
-                }
-                long oldTotal = sumForKey(vault, existingKey);
-                if (newEmpty) {
-                    if (!VaultConfig.PREVENT_ITEM_RETRIEVAL.get() && oldTotal > 0L) {
-                        extractForKey(vault, existingKey, oldTotal);
-                        markEdited(pos, new ItemStackData(existingKey.itemId(), 1, existingKey.dataCopy().copy()));
-                    }
-                } else if (existingKey.matches(newStack)) {
-                    long delta = newStack.count() - oldTotal;
-                    if (delta < 0L && !VaultConfig.PREVENT_ITEM_RETRIEVAL.get()) {
-                        extractForKey(vault, existingKey, -delta);
-                        markEdited(pos, newStack);
-                    } else if (delta > 0L && !VaultConfig.PREVENT_ITEM_INSERTION.get()) {
-                        insertChunked(vault, newStack, delta);
-                        markEdited(pos, newStack);
-                    }
-                } else {
-                    // Defense-in-depth: never wipe an oversized grouped stack when replacing with a different item
-                    if (!VaultConfig.PREVENT_ITEM_RETRIEVAL.get() && oldTotal > 0L && oldTotal <= 64L) {
-                        extractForKey(vault, existingKey, oldTotal);
-                    }
-                    if (!VaultConfig.PREVENT_ITEM_INSERTION.get()) {
-                        insertChunked(vault, newStack, newStack.count());
-                    }
-                    markEdited(pos, newStack);
-                }
-                syncOpenGroupedOrder(vault, state);
-                return;
-            }
 
             int realSlot = mapSlotIndex(vault, state, slot);
             if (realSlot < 0) {
@@ -1188,11 +1070,7 @@ public final class VaultScreenHandler implements ScreenHandler {
             if (rem.count() < stack.count()) {
                 markEdited(pos, stack);
                 SessionState state = session(world, pos);
-                if (state.groupedMode) {
-                    syncOpenGroupedOrder(vault, state);
-                } else {
-                    syncOpenSlotOrder(pos, vault, state);
-                }
+                syncOpenSlotOrder(pos, vault, state);
             }
             return rem;
         }

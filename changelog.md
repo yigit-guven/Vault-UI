@@ -1,3 +1,9 @@
+## [2.0.5] - 2026-12-29
+
+### Fixed
+- **Zero Data Loss & Chest-Like Server Inventory**: Removed all server-side `64+` item grouping from `VaultScreenHandler` and switched container interactions to native `IItemHandler` access (via Revel Lib `1.0.1.5` and Create: Shared `1.0.0.5`). Different modded items, enchanted items, damaged tools, and NBT/component variants can never merge into one slot or lose/reset their data—the server behaves strictly `1:1` like a vanilla Minecraft Chest.
+- **Client-Side-Only `64+` Visual Stacking**: `groupSameItems` now groups identical **stackable** items (`maxStackSize > 1`, matching via `ItemStack.isSameItemSameComponents`) purely on the client UI for display, leaving server slots completely untouched. Unstackable items are never grouped.
+
 ## [2.0.4] - 2026-12-28
 
 ### Fixed
