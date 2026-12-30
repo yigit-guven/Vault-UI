@@ -1,3 +1,9 @@
+## [2.0.6] - 2026-12-30
+
+### Fixed
+- **Prevent Off-Hand & Main-Hand Item Use on Vault Click**: Cancels client-side and off-hand `BlockInteractEvent`s when opening a Vault so held items (such as fireworks, food, blocks, or ender pearls) no longer activate alongside opening the Vault UI.
+- **Open Vault UI for Interacting Player**: Uses `player.openScreen(...)` (Revel Lib `1.0.1.6`) instead of `world.openScreen(...)` so multiplayer right-clicks always open the UI for the player who clicked instead of the nearest player.
+
 ## [2.0.5] - 2026-12-29
 
 ### Fixed

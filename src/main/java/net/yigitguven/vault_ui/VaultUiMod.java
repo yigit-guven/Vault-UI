@@ -34,9 +34,6 @@ public class VaultUiMod implements RevelLibMod {
     }
 
     private void onBlockInteract(BlockInteractEvent event) {
-        if (!event.mainHand()) {
-            return;
-        }
         CreateWorldService createWorld = CreateWorldService.INSTANCE;
         if (!createWorld.isItemVault(event.blockId())) {
             return;
@@ -49,8 +46,14 @@ public class VaultUiMod implements RevelLibMod {
         if (shouldBypassVaultUi(player, createWorld)) {
             return;
         }
+        if (!event.mainHand()) {
+            // Cancel off-hand pass-through so held items (fireworks, food, blocks, pearls, etc.) don't fire
+            event.cancel();
+            return;
+        }
         if (event.world().isClientSide()) {
-            // Do not open client-only screen; let the server open the real container screen and sync inventory
+            // Cancel client-side interaction so main-hand/off-hand items don't activate while the server opens the screen
+            event.cancel();
             return;
         }
         if (!VaultLockManager.canAccess(event.world(), event.pos(), player)) {
@@ -60,7 +63,7 @@ public class VaultUiMod implements RevelLibMod {
         }
         VaultScreenHandler.onOpen(event.world(), event.pos());
         VaultScreenHandler.syncVault(event.world(), event.pos(), player);
-        event.world().openScreen(VAULT_SCREEN, event.pos());
+        player.openScreen(VAULT_SCREEN, event.pos());
         event.cancel();
     }
 
